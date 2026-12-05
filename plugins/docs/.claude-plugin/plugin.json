@@ -1,7 +1,7 @@
 {
   "name": "docs",
   "version": "0.1.0",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "description": "A doc writer, a doc reviewer and a verifier that checks numbers and claims against the data, plus one Markdown style guide with rules for results docs and a list of signs of AI-written text.",
   "author": { "name": "lykimq" },
   "keywords": ["documentation", "writing", "review", "style-guide"]

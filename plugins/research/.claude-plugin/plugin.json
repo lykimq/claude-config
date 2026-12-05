@@ -1,7 +1,7 @@
 {
   "name": "research",
   "version": "0.1.0",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "description": "A researcher that quotes its sources, a statistician that reviews experiment design, a guide to unfamiliar codebases, and a hook that flags paper citations in code comments and docstrings.",
   "author": { "name": "lykimq" },
   "keywords": ["research", "statistics", "papers", "onboarding"]

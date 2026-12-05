@@ -189,4 +189,4 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+All rights reserved, see [LICENSE](LICENSE). Copying, modifying, distributing or selling any part of this repository needs my written permission. Versions published before this change stay under the MIT License.
