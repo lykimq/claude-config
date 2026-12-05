@@ -1,46 +1,177 @@
 # claude-config
 
-claude-config is a set of Claude Code plugins plus a starter `~/.claude` config that add verification before hand-off, read-only review agents and guards on git history.
+This is how I write code with Claude Code every day, packaged as plugins and a starter `~/.claude` config. Claude writes; read-only agents, other AIs and hooks check. The aim is that what reaches me has been tested and reviewed, with the evidence attached.
 
-Claude will tell you the work is done when it is not. I stopped arguing with that and put checks around it. A skill runs before every hand-off, and review agents cannot edit what they review. Hooks refuse the few things I never want, such as a push. A hook is a script Claude Code runs on its own at set moments: before a shell command, after an edit, or when Claude stops (a "Stop hook").
+I built it because Claude kept saying "done" when it was not, agreed with itself when reviewing its own work, and now and then ignored a rule in `CLAUDE.md`. A hook (a script Claude Code runs on its own before a command, after an edit or when Claude stops) can refuse where a rule can only ask, so the git limits that must hold are hooks and the rest stay rules.
 
-It comes in two parts:
+It suits work on a real repository where a wrong change costs more than a slower session: libraries, apps, data pipelines, research code and its reports. For a quick prototype or a throwaway script, the checks cost more than they save.
 
-- A plugin marketplace (a repository that `/plugin` can install from), `checked-work`, with nine small plugins: review agents, skills for verification and audits, hooks, and a script that hands well-specified work to other AI coding CLIs in a scratch copy of the repository.
-- A starter you copy with `install.sh`: global working rules, code rules, the agent guide and settings. Plugins cannot carry these.
+## What sets these agents, skills and rules apart
 
-What I believe, and what the setup does about it:
+Some shared collections give each agent a persona ("you are a senior engineer") and each skill or rule a list of advice. Here each piece says what it must produce and how that is checked:
 
-- A rule in `CLAUDE.md` can only ask; a hook can refuse. Anything I never want goes in a hook, and `CLAUDE.md` keeps the rest.
-- A reviewer that can edit "fixes" its findings and hides them. The review agents have no Edit or Write tool; the main session edits, and the one agent that writes (`docs:doc-writer`) touches docs only.
-- "Done" means a command ran and its output was read. The report says what was checked and labels the rest unverified.
-- One task, one commit, and history stays mine: Claude may stage and commit, never push, rebase or amend.
-- Small plugins you can take one at a time. `git-safety` alone is useful; `verify` needs `auditors`.
+- Agents are defined by what they cannot do and what they must return. Reviewers have no Edit or Write tool. The review and audit prompts fix the evidence to give (file and line, the quote, the command) and the shape of the report, such as the verifier's five verdicts.
+- The verification skills are procedures that end in a command and its output. `/verify:verify-change` needs a test that fails without the change; `/verify:speedup` needs a differential check and a benchmark; a property test result says "held for N generated cases", never "proved".
+- Rules are testable and loaded when needed. Each rule is written so that a command or a file check can verify it, with no emphasis words; the global file stays under 50 lines and the rest loads by file type ([How the rules are laid out](#how-the-rules-are-laid-out)). A rule with no exceptions becomes a hook, and the git and delegation hooks have their own tests.
+- Writing has its own checks. Docs follow one style skill with a checklist of signs of AI-written prose, and every number is traced to its source before a doc is handed over ([Research and docs](#research-and-docs)).
+- One copy of each instruction. A rule says each instruction has one home, and `/config-audit:config-audit` finds duplicates, contradictions and broken references across `CLAUDE.md`, rules, agents, skills and memory.
+- More than one vendor. Plans and bugs can get a second reading from Codex CLI or Antigravity, and security-relevant diffs from Codex CLI, because a second model sees mistakes that Claude's reading shares with its earlier reasoning.
+- Each piece came from a failure I met. There are nine small plugins, and you can install them one at a time.
+
+## A session, from my side
+
+The [starter](#starter) config gives the working rules behind every step; the plugins add the outside reviews in steps 2 and 4, the hooks in step 3 and the checks in step 5.
+
+1. I describe the task. Claude first says how hard it is and which model suits it: a stronger one for papers, notation or design choices, the current one for mechanical edits. If a `/model` switch is worth it, it says so before starting.
+2. A large task (more than about 3 files or 100 changed lines, a change to shared code or a public interface, or several separate behaviours) goes to Plan mode, where Claude writes a plan and edits nothing until I approve it. Before I approve, Codex CLI and Antigravity, coding tools from OpenAI and Google, review the draft plan in parallel for weak points and missing cases (`/delegate:delegate`). If the idea itself is still loose, `/grill-me:grill-me` questions me until I can commit to it.
+3. Claude edits in small steps, each with the command that proves it. The code rules load when a code file opens: reuse before writing, one copy of each piece of logic, no dead code, comments only for why. `git-safety` checks every shell command; `comment-limit` checks edits to Python and Kotlin, and `research` checks edits to Python, TypeScript, Rust, OCaml and shell files.
+4. A bug starts with a reproduction: a failing test or the exact command, output pasted. After two failed fixes, Codex CLI and Antigravity get the symptom, repro and log and return ranked hypotheses; Claude runs the test for each.
+5. When the code works, `/verify:verify-change` runs: project checks, `/simplify`, the tests (a new test must fail without the change), `/code-review` on the final diff, then perf, security, a real run or doc checks as the diff needs. `/simplify` and `/code-review` are skills built into Claude Code. If Claude tries to stop after editing code without this run, a Stop hook reminds it and sends it back.
+6. Claude commits only the task's files, one commit with a plain message, and updates the plan file (the file that records the task's status, decisions and next step). It reports the hash, what changed and what stayed, the commands it ran with their output, and what it did not verify.
+7. It ends with a prompt for the next step in one block I can paste: the model, Plan mode or not, the goal, files to read first, what is decided, the first step. It also says when a new session would serve better.
+
+The end of a task looks like this (an invented example, shortened):
+
+````text
+Changed: src/parser.py (empty input now raises ValueError naming the file),
+tests/test_parser.py (new test, fails without the change).
+Stayed: the CLI flags, so callers need no change.
+Checked: uv run ruff check && uv run basedpyright && uv run pytest -q
+  -> 0 errors, 0 errors, 84 passed in 0.61s
+/code-review (medium effort): 1 finding (missing None check), fixed and rerun.
+Not verified: behaviour on Windows paths.
+Commit 3f2a9c1: src/parser.py, tests/test_parser.py; plan file updated.
+
+Next step, new session recommended (this one is long):
+```
+/model sonnet, no Plan mode
+Goal: report the line number in parser errors.
+Read first: src/parser.py, tests/test_parser.py.
+Decided: errors are ValueError with the file name.
+First step: a failing test for a bad line 3.
+```
+````
+
+Between tasks, I start these by hand:
+
+- `/auditors:audit` before a release or a public push.
+- `/verify:harden` when a module matters.
+- `/verify:speedup` when code is slow, `/verify:shrink` when it is large.
+
+Once a day at 19:00 an optional timer runs an unattended session that audits and edits my config (`config-audit`, costs and limits in [Requirements](#requirements)), and the first session of the next day tells me what it changed.
+
+## How the rules are laid out
+
+`CLAUDE.md` is loaded into every session and stays in the context for the whole of it, so each line costs tokens on every turn, and a long file buries the rules that matter. That is why the global `CLAUDE.md` stays under 50 lines: it holds the working rules that apply everywhere (how to report, git limits, editing, core code rules), and each topic that needs detail gets one pointer line to where the detail lives.
+
+```text
+~/.claude/CLAUDE.md          global rules, under 50 lines, every session
+~/.claude/rules/*.md         code, python, rust, ocaml, kotlin, docs: load only when a matching file opens
+~/.claude/guides/agents.md   which agent to use when: read before delegating or handing over docs
+plugin agents and skills     one-line description up front; the body loads only when called
+<project>/CLAUDE.md          the project's facts, commands and checks
+<project>/.claude/rules/     the project's own path-scoped rules
+<project>/.claude/agents/    the project's own agents
+```
+
+The global rules are general; each project adds its own `CLAUDE.md` with its facts, its check commands and its data rules, and its own rules and agents under `.claude/`. Where the two differ, the project wins. The global rules say "the formatter, linter, type checker and tests pass" without naming a tool, and the project's `CLAUDE.md` names the commands, so the same global file works in a Python, Rust or Kotlin repository.
+
+The size is kept by a rule of its own: a detail goes to a path-scoped rule or a guide, and an instruction I give twice becomes one line, moving older detail out first if the file would pass 50 lines. `/config-audit:config-audit` checks the size of each file, along with duplicates, broken references and rules that contradict each other.
+
+## How the work is checked
+
+- Separate writer and reviewers: the review agents have only Read, Grep, Glob and Bash (no Edit or Write), and their prompt forbids editing, so a finding is reported and the code stays as it was. They are briefed with the code and the spec, not with Claude's conclusion.
+- A second vendor: Codex and Antigravity review plans and debugging, and Codex reviews security-relevant diffs, because a second model sees mistakes that Claude's reading shares with its earlier reasoning. Their findings are leads; Claude opens the cited line before acting.
+- Tests that can fail: a new test must fail without the change. `/verify:harden` adds property tests (random inputs checked against a rule) and mutation testing (small bugs planted to see whether a test notices), which catch tests that pass no matter what.
+- Same behaviour, measured speed: `/verify:speedup` compares old and new output on the same inputs and keeps only gains a benchmark measures.
+- Denied git commands: `git-safety` denies push, rebase, amend, `--no-verify` and `git add .` before they run, and `tests/` checks it on sample commands. Its [README](plugins/git-safety/README.md) lists what it misses.
+- Named tools: `/auditors:verify-tools` is one table, with a column each for Python, Rust, OCaml and Kotlin, of profilers, benchmarks, property testers, provers, mutation testers, fuzzers and coverage tools (Hypothesis, proptest, Kani, mutmut, cargo-mutants and more). Without a prover a result reads "held for N generated cases", never "proved".
+- Narrow permissions: my allowlist holds only read-only, checking or local and reversible commands; anything else asks me each time. Claude may run `git add` and `git commit`, nothing else that writes history.
+- Mistakes turned into rules: when I give the same instruction twice, it becomes one line in `CLAUDE.md`, and a rule with no exceptions becomes a hook or a deny rule. A project can keep `.claude/error_log.md`; the doc checkers (`doc-reviewer` and `verifier`, see [Research and docs](#research-and-docs), and `docs-auditor`, which compares all docs with the code) tag each finding with the past mistake it matches, and `doc-writer` reads it before changing a result.
+
+## How context and cost stay low
+
+- Small context at the start: only the short `CLAUDE.md` files and one-line descriptions of agents and skills load up front ([How the rules are laid out](#how-the-rules-are-laid-out)), so a Kotlin session never carries the Rust rules.
+- Model per agent: each agent's frontmatter fixes its model. Sonnet does lookups, code checks and the cold read of docs; Opus does design, security, research, invariants, doc writing and the final check of numbers.
+- Short agent results: an agent is asked for a fixed shape, such as "at most 5 findings, each with file:line and one line of evidence". Agents run in parallel only for 3 or more independent pieces, at most 4 at a time; `/auditors:audit`, started by hand, is the exception: a full audit runs six auditors together.
+- Quiet commands: tests and builds run quiet, long logs go to a file, and the report quotes the summary line.
+- State in files: the plan file holds what is done, the hashes and the next step, so a new session starts from the hand-off prompt and does not need the old context.
+- Outside help for long edits: repetitive edits go to Antigravity or Codex in a copy of the repo; Claude writes the brief, reviews the diff and copies back what passes.
+
+## Research and docs
+
+A generated doc can read well and still carry a number without its conditions, a citation the paper does not support, a summary stronger than the result, or prose that sounds like a template. Three agents and a style skill write and check docs, and two more agents do the research behind them.
+
+- `research:researcher` (Opus): quotes the sentence or table entry behind each point, with page or table number, and only numbers the paper states in text or tables. It traces a repeated number to the study that first reported it, so five papers citing one study count as one source, and it says plainly when the literature does not answer the question.
+- `research:statistician` (Opus): names the weakest link from question to conclusion, recomputes key values from the stored data, and says how far the conclusion moves if a flaw is fixed. It keeps "could not tell" apart from "no effect".
+- `docs:doc-writer` (Opus, edits docs only): takes every number from its source with the command that prints it, never from memory. Before shortening, it lists the old text's numbers, conditions and words like "all" or "only", and checks that none changed meaning. It then reads its draft against a list of signs of AI-written prose and replaces each generic sentence with the specific fact.
+- `docs:doc-reviewer` (Sonnet): reads cold, as someone who has not seen the code: undefined terms, skipped steps, sentences it had to read twice, text that repeats another doc.
+- `docs:verifier` (Opus): runs last, on the final text. It traces every number and claim to the command, file or paper page behind it, compares docs that state the same fact, and marks each finding wrong, unsupported, inconsistent, overstated or unclear. A "verified" in another agent's report is a claim it checks too.
+- `docs:doc-style` (skill): one format for every Markdown doc, a voice section (plain words first, why as well as what, no filler), rules for results docs and for quoting papers, and `ai-writing-signs.md`, a checklist of signs of AI-written prose taken from Wikipedia's "Signs of AI writing". The fix it asks for is a fact from a source, not a synonym: if no fact exists, the sentence is cut.
+
+After the writer's own pass, a reviewer and a verifier that cannot edit check the doc, so a set of docs reads as one and every number in it has a source.
+
+## What is inside
+
+| Plugin | What it gives |
+| :--- | :--- |
+| `verify` | `/verify:verify-change`, `/verify:harden`, `/verify:speedup`, `/verify:shrink`, `commit-planner` (splits a diff holding several tasks into commits), the Stop hook |
+| `auditors` | Read-only security, design, code, test, docs and perf auditors, `invariant-finder` (lists the invariants code relies on, for `harden`), `/auditors:audit`, `/auditors:verify-tools` |
+| `git-safety` | The hook that denies history-changing git commands ([README](plugins/git-safety/README.md)) |
+| `delegate` | `/delegate:delegate`: briefs for `agy` (Antigravity), `codex` (Codex CLI) and `vibe` (Mistral Vibe), in edit or review mode |
+| `docs` | `doc-writer`, `doc-reviewer`, `verifier`, `doc-style` |
+| `research` | `researcher`, `statistician`, `codebase-guide` (explains an unfamiliar repository), a hook that flags paper citations in code comments |
+| `comment-limit` | A hook that blocks comment blocks over two lines in Python and Kotlin |
+| `grill-me` | `/grill-me:grill-me` |
+| `config-audit` | `/config-audit:config-audit` and the optional daily timer ([README](plugins/config-audit/README.md)) |
+
+## Adding your own languages and areas
+
+The rules cover the languages I use (Python, Rust, OCaml, Kotlin). Everything else is added the same way: the general rule goes where it loads at the right time, and a check that must always hold becomes a hook. Rules belong to the starter: edit them in your clone and run `./install.sh` again. Plugin files (the tools table, the hooks) change in a fork added as your marketplace, so plugin updates do not overwrite them.
+
+A new language, for example Go:
+
+1. Write `rules/go.md` after `rules/python.md`: a `paths:` header (`"**/*.go"`, `"**/go.mod"`), then the formatter, linter, type and test commands, the project layout, and the idioms you want. It loads only when a `.go` file or `go.mod` opens.
+2. Add `"**/*.go"` to the `paths:` of `rules/code.md`, so the general code rules load too.
+3. Add a Go column to the table in `plugins/auditors/skills/verify-tools/SKILL.md` (profiler, benchmark, property tests, mutation testing, dead code, coverage, fuzzing), so `harden`, `speedup`, `shrink` and the auditors name real tools.
+4. If you want the hooks on Go files, add the suffix to `SPAN_FINDERS` in `plugins/comment-limit/hooks/check_comment_length.py` (with a function that finds Go comment blocks) and to `CODE_SUFFIXES` in `plugins/research/hooks/check_paper_citations.py` and in `plugins/verify/hooks/remind_verify_change.py` (the Stop reminder).
+5. Raise `version` in each changed plugin's `plugin.json`, so installed copies update.
+
+Other areas follow the same pattern. The rows below are suggestions; none of the rule files or hooks in them exist in this repository yet. Pick the place by when the rule should load:
+
+| Area | Rule (loads by file) | Agent or skill (on demand) | Hook (always) |
+| :--- | :--- | :--- | :--- |
+| GUI and design | `rules/ui.md` on `**/*.tsx`, `**/*.kt` screens: components, accessibility, states to cover | a read-only UI reviewer that checks screenshots against the design | none: no command can check a UI rule |
+| CI | `rules/ci.md` on `.github/workflows/**`: pinned action versions, least permissions, cache keys | list the CI steps as the lint and test commands in the project's `CLAUDE.md`, so `/verify:verify-change` runs them | deny edits that add `secrets` to a `pull_request_target` workflow |
+| Security | `rules/security.md` on input, auth and SQL code | `auditors:security-auditor` already exists; add your threat model to its brief | deny commands that print secrets or `.env` files |
+| Production and deploy | `rules/deploy.md` on `Dockerfile`, `k8s/**`: health checks, limits, rollback | a release checklist skill run by hand before a deploy | deny `kubectl apply`, `terraform apply` and deploy commands, as `git-safety` denies push |
+| Cloud and infrastructure | `rules/terraform.md` on `**/*.tf`: modules, state, tags, least privilege | `terraform plan` output reviewed by an auditor | deny `apply` and `destroy` |
+
+Facts that belong to one repository (its stack, commands, services, data sources) go in that project's `CLAUDE.md` and `.claude/rules/`, not in the global files; a project's own agents go in `.claude/agents/`. Keep each rule checkable: a command or a file check that tells right from wrong, as in [How the rules are laid out](#how-the-rules-are-laid-out).
 
 ## Install
 
-The repository is not published yet: `<owner>/<repo>` and `<this repo>` below are placeholders, and these steps work only once it is.
-
-The plugins, in Claude Code. These three are the core: `verify` runs checks before hand-off, `auditors` holds the review agents `verify` calls, and `git-safety` blocks history-changing git commands. [Plugins](#plugins) describes all nine.
-
 ```text
-/plugin marketplace add <owner>/<repo>
+/plugin marketplace add lykimq/claude-config
 /plugin install verify@checked-work
 /plugin install auditors@checked-work
 /plugin install git-safety@checked-work
 ```
 
-Add the others the same way (`docs`, `research`, `comment-limit`, `grill-me`, `delegate`, `config-audit`; read the `delegate` and `config-audit` rows of the table first, both have costs). Install `verify` and `auditors` together.
+`verify` calls the agents in `auditors`, so install both. Add the others the same way, after reading [Requirements](#requirements) for `delegate` and `config-audit`.
 
-The starter, from a clone. It writes into `~/.claude`, including your `CLAUDE.md`, with a backup of anything it replaces:
+### Starter
+
+The plugins cannot carry global rules or settings, so those come from a clone:
 
 ```bash
-git clone <this repo> ~/claude-config
-cd ~/claude-config
-./install.sh
+git clone https://github.com/lykimq/claude-config ~/claude-config
+cd ~/claude-config && ./install.sh
 ```
 
-`install.sh` copies `CLAUDE.md`, `rules/`, `guides/agents.md` and `settings.json` into `~/.claude`. Before it replaces a file that differs, it saves the old one under `~/.claude/backups/claude-config-<time>/`. It never replaces an existing `settings.json`: it writes `settings.json.new` next to it, for you to merge by hand. At the end it lists the commands it could not find; off Linux it reports `jq` and `notify-send`, which only the two notification hooks need.
+`install.sh` copies `CLAUDE.md`, `rules/` (code, the four language rules, docs) and `guides/agents.md` into `~/.claude`, replacing your `~/.claude/CLAUDE.md`. Before it replaces a file that differs, it saves the old one under `~/.claude/backups/claude-config-<time>/`. It never replaces an existing `settings.json`; it writes `settings.json.new` for you to merge. That file allows `git add` and `git commit`, denies history-changing git commands as a second layer behind the hook, and adds notification hooks. `CLAUDE.md` is written in the first person, so edit its "Talking to me" section first.
+
+To change a plugin, fork the repository and add your fork as the marketplace; an edit to an installed copy is lost at the next update.
 
 <details>
 <summary>Upgrading from the copy-only install</summary>
@@ -49,64 +180,12 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 
 </details>
 
-## Plugins
-
-<details>
-<summary>The nine plugins</summary>
-
-| Plugin | What it adds |
-| :--- | :--- |
-| `verify` | `/verify:verify-change` (checks before hand-off), `/verify:harden` (stronger tests), `/verify:speedup`, `/verify:shrink`, the `commit-planner` agent, and a Stop hook that reminds Claude to run `/verify:verify-change` after editing code. Its skills call the auditors' agents, so install `auditors` too. |
-| `auditors` | Read-only agents: code, design, security, perf, test and docs auditors, and `invariant-finder`. `/auditors:audit` runs them in parallel and verifies their findings. `/auditors:verify-tools` is the per-language list of profilers, property testers, mutation testers and similar tools. |
-| `docs` | `doc-writer` (edits docs only), `doc-reviewer`, `verifier` (checks numbers and claims against the data), and the `doc-style` skill: one Markdown format, rules for results docs, signs of AI-written prose. |
-| `research` | `researcher`, `statistician`, `codebase-guide`, and an Edit/Write hook that flags paper citations in code comments and docstrings. |
-| `comment-limit` | An Edit/Write hook that blocks Python and Kotlin docstrings and comment blocks over two lines. Separate from the others because a plugin's hooks can only be turned off by disabling the whole plugin. |
-| `grill-me` | `/grill-me:grill-me`: Claude questions you about an idea until you can commit to it. |
-| `delegate` | `/delegate:delegate` and `delegate.sh`: runs `agy` (Antigravity), `codex` (Codex CLI) or `vibe` (Mistral Vibe) on a brief in a copy of the repo, in edit or review mode. It sends the repo's files to that tool's provider; see [Requirements](#requirements). |
-| `git-safety` | A hook on shell commands (the Bash and Monitor tools) that denies git calls rewriting or publishing history; what it denies and what it misses are in [its README](plugins/git-safety/README.md). |
-| `config-audit` | `/config-audit:config-audit` checks Claude's own config, with an optional daily systemd run that edits your config unattended and costs one Opus session a day; see [its README](plugins/config-audit/README.md). |
-
-</details>
-
-## Starter
-
-<details>
-<summary>What <code>install.sh</code> copies</summary>
-
-| Path | What it does |
-| :--- | :--- |
-| `CLAUDE.md` | Global working rules, loaded in every session: how to report, git limits, editing, code quality. Written in the first person ("me" is you); see [Make it yours](#make-it-yours). |
-| `rules/` | Rules that load when a matching file is opened: `code`, `python`, `rust`, `ocaml`, `kotlin`, and `docs`, which points Markdown work to the `docs:doc-style` skill. |
-| `guides/agents.md` | The session workflow: model choice, which agent or skill to use when, briefing, parallel work and cost. |
-| `settings.json` | Allows `git add` and `git commit`; denies push, merge, rebase, reset, tag, `commit --amend`, `--no-verify`, `-n`, `--author`, `-a`, `add -A`, `add --all` and `add .` as a second layer behind the git-safety hook. Desktop notifications through `notify-send`. |
-
-</details>
-
-`tests/` holds the git-safety hook tests; `install.sh` does not copy it. The test command is in the [git-safety README](plugins/git-safety/README.md).
-
-## How a session runs
-
-1. The session starts with `CLAUDE.md` loaded. For a task, Claude first says which model suits it. A large task goes to Plan mode (Claude Code's mode in which Claude reads and writes a plan but edits nothing), and Claude edits only after you approve the plan.
-2. Claude edits. The code rules load when it opens a matching file. After each Edit or Write, the `comment-limit` hook blocks long comment blocks and the `research` hook flags paper citations. Before each shell command, `git-safety` denies history-changing git calls.
-3. When the code works, Claude runs `/verify:verify-change`: project checks, `/simplify` (a Claude Code skill that cleans up the diff), a failing-then-passing test, `/code-review` (a Claude Code skill that reviews the diff for bugs), then perf, security, a real run or doc checks as the diff needs. If Claude tries to stop after editing code without a finished run, the Stop hook sends it back.
-4. Changed docs go to `docs:doc-reviewer`, and results docs then go to `docs:verifier`.
-5. Claude stages only the task's files, commits once with a plain message, updates the plan file (the file that records the task's status, decisions and next step), and ends with a prompt for the next step that you can paste.
-
-Long, checkable work or a second opinion can go to another CLI through `/delegate:delegate`. The optional `config-audit` timer can audit the config daily.
-
 ## Requirements
 
-- Claude Code, `git`, `python3`.
-- `jq` and `notify-send` for the notification hooks in the starter's `settings.json` (Linux). On another OS, change or remove those two hooks.
-- Optional, for `delegate`: `codex`, `agy` and `vibe`, each signed in and on the `PATH` of non-interactive shells (set it in `~/.profile`, not only `~/.bashrc`); the script stops when the tool is not found. `plugins/delegate/skills/delegate/delegate.sh` ships example model names; replace each with a model your account offers, in a fork, because an edit to the installed copy is lost at the next plugin update.
-- A delegation run sends HEAD, your uncommitted changes and every untracked file that git does not ignore to that tool's provider (Google, OpenAI or Mistral), so a secrets file missing from `.gitignore` is sent too. `codex` and `agy` are not confined to that copy for reading, so they may read other files your account can read. To agree once for all runs, `touch ~/.claude/delegation-consent`; without it a hook in the `delegate` plugin asks you before every command that runs `delegate.sh` (a command that builds the script's name from parts is not caught; the script then exits with code 3 unless `DELEGATE_ONCE=yes` is set).
-
-## Make it yours
-
-- Each project keeps its own facts, commands and checks in its own `CLAUDE.md`; the global rules point to them ("the project checks").
-- `CLAUDE.md` is written in the first person, and "me" is you. Edit its "Talking to me" section first: the reply language, the short-reply rule and the hand-off prompt after each task are my taste.
-- Delete the `rules/` files for languages you do not use. They load only when a matching file is opened, so leaving them costs nothing.
-- Agent models are the `model:` line in each agent's frontmatter (Opus for design, security and results text, Sonnet for checks). To change one, or anything else in a plugin, fork the repository and add your fork as the marketplace: an edit to the installed copy is lost at the next update. Raise `version` in the plugin's `plugin.json` when you publish a change, because installed copies stay on their version until it changes.
+- Claude Code, `git` and `python3`.
+- `jq` and `notify-send` for the notification hooks in the starter `settings.json` (Linux). On another OS, change or remove them.
+- `delegate`: your own signed-in `agy`, `codex` or `vibe`, on the `PATH` of non-interactive shells; their use is billed to those accounts. A run sends HEAD, your uncommitted changes and every untracked file that git does not ignore to Google, OpenAI or Mistral, so a secrets file missing from `.gitignore` is sent too, and `codex` and `agy` may read other files your account can read. A hook asks before each run unless `~/.claude/delegation-consent` exists; it does not catch a command that builds the script's name from parts. `plugins/delegate/skills/delegate/delegate.sh` ships example model names; replace each with a model your account offers, in a fork.
+- `config-audit` timer: Linux with systemd. It runs one unattended Opus session a day that edits `~/.claude` and the projects you list, and reads their prompts of the last 7 days, so list only projects whose config you wrote. It needs `permissions.defaultMode` set to `auto` or an allow rule to write its report; read [its README](plugins/config-audit/README.md) first.
 
 ## License
 
