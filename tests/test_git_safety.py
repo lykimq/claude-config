@@ -160,6 +160,18 @@ DENIED = [
     "env --split-string='git push'",
     "flock --command='git push' l",
     "git submodule foreach --recursive 'git push --force'",
+    "watch 'git push'",
+    "watch -n 5 -d 'git push origin main'",
+    "timeout 60 watch -- git 'reset --hard'",
+    "parallel 'git push {}' ::: a b",
+    "parallel -j 2 ::: 'git push'",
+    "GIT_CONFIG_GLOBAL=/tmp/evil git commit -m x",
+    "GIT_CONFIG_GLOBAL=/dev/null git commit -m x",
+    "declare -x GIT_DIR",
+    "export -p GIT_AUTHOR_NAME=evil",
+    "nice bash -c 'git push --force' watch",
+    "sudo bash -c 'git push' parallel x",
+    "find . -exec env GIT_AUTHOR_NAME=evil git commit -m x \\;",
 ]
 
 ALLOWED = [
@@ -240,6 +252,16 @@ ALLOWED = [
     "git config --get set",
     "git stash -- x",
     "git --exec-path",
+    "watch -n 5 git status",
+    "watch 'git status --short'",
+    "watch -x git status",
+    "parallel gzip ::: a.txt b.txt",
+    'parallel echo ::: "it\'s"',
+    "flock /tmp/l make",
+    "find . -name '*.py' -exec ruff check {} +",
+    "declare -p GIT_DIR",
+    "export -p",
+    "export -n GIT_DIR",
 ]
 
 ASKED = [
@@ -272,6 +294,16 @@ ASKED = [
     "$(command -v git) push",
     'git submodule foreach git commit -m "it\'s ok"',
     "$(printf gi)t push",
+    "watch -n 5 'git frob'",
+    "parallel 'git frob {}' ::: a",
+    "flock /tmp/l git frob",
+    "flock -w 5 /tmp/l git frob",
+    "find . -exec git frob \\;",
+    "find . -name x -execdir sudo git frob {} +",
+    "GIT_CONFIG_GLOBAL=/dev/null uv run pytest",
+    "GIT_CONFIG_NOSYSTEM=1 uv run pytest",
+    "flock -x /tmp/l tools/git frob",
+    "flock --wait 5 /tmp/l git frob",
 ]
 
 
