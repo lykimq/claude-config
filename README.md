@@ -162,7 +162,7 @@ Facts that belong to one repository (its stack, commands, services, data sources
 
 ### Starter
 
-The plugins cannot carry global rules or settings, so those come from a clone:
+The plugins cannot carry global rules or settings, so those come from a clone. Before you run `install.sh`, open `CLAUDE.md` and edit "Talking to me" and the git rules: they are written in the first person, about my account and my habits, and `install.sh` replaces your own `~/.claude/CLAUDE.md` with it.
 
 ```bash
 git clone https://github.com/lykimq/claude-config ~/claude-config
