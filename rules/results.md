@@ -19,7 +19,7 @@ paths:
 Most mistakes in past reports came from copying numbers between docs. These rules prevent the common ones.
 
 - One doc is the source for each number (usually the report). Other docs copy from it, and after a number changes, search every doc and translation for the old value.
-- A copied number keeps its conditions: rule, deadline, size range, layout, cutoff, sample size.
+- A copied number keeps its conditions: dataset, version, settings, input size range, cutoff, sample size.
 - Check a claim at both ends of the range it covers, not only at the example.
 - A rate from few runs is given as k of n with its interval, not as a percentage or "one in three".
 - A range for several groups is given per group. A ratio of two ranges is given as its full range, with the midpoint ratio named as such.

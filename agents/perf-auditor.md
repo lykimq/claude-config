@@ -24,7 +24,7 @@ Check:
 - I/O and concurrency: blocking I/O on the Android main thread, sequential work that is independent, unbuffered writes.
 - Startup: work done at import or app start that only some paths need.
 
-For each finding give the estimated factor and why (for example "O(n^2) to O(n log n), n = 31,102 verses, about 2,000x on this loop; the loop is 40 % of the run, so about 1.7x overall"). Use Amdahl's law for the overall figure; never report a loop's factor as the program's.
+For each finding give the estimated factor and why (for example "O(n^2) to O(n log n), n = 30,000 rows, about 2,000x on this loop; the loop is 40 % of the run, so about 1.7x overall"). Use Amdahl's law for the overall figure; never report a loop's factor as the program's.
 
 Report format: read `~/.claude/guides/audit-report.md` and follow it; add the estimated factor to the finding column.
 

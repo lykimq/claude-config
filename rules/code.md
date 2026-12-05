@@ -30,7 +30,7 @@ Structure:
 - One copy of each piece of logic. When a second copy appears, extract it and make both callers use it.
 - No dead code: no unused functions, parameters, imports or variables, no commented-out code, no options that nothing sets. Delete instead of disabling.
 - A function does one thing, and its name says which (a verb and what it acts on), so a reader can use it without reading the body. A name that needs "and" means two functions. Modules group what changes together.
-- Variables, types and modules are named in the domain's words, spelled out (`verse_count`, not `vc`; `i`, `db`, `url` are fine). A boolean reads as a question (`is_located`, `has_marks`). A unit the type does not carry goes in the name (`timeout_s`).
+- Variables, types and modules are named in the domain's words, spelled out (`order_count`, not `oc`; `i`, `db`, `url` are fine). A boolean reads as a question (`is_paid`, `has_children`). A unit the type does not carry goes in the name (`timeout_s`).
 - Don't write a comment that says what a line does; rename or extract so the code says it. Comments stay for why and for sources (see "Comments and docs").
 - Aim for a function that fits on one screen, about 30 lines. At 40 or more, look for a part you can name and extract it. Split by meaning, not to reach a number: a 35-line function that reads straight through can stay, a 15-line one that mixes parsing and I/O should not. The linter's limits (ruff: 50 statements, 12 branches) are a backstop, not a target.
 - A function works at one level: it calls named steps and does not mix them with low-level detail. Read in order, the names of the steps tell what the function does. Don't extract a helper that only restates its lines under a name like `step2`.
@@ -39,7 +39,7 @@ Structure:
 Layout of a file:
 - Settings first (named constants with units and sources, shared run lists, styles), then small helpers for what repeats, then the main units (one function per figure, command, table or task). Each main unit starts with the data and parameters only it uses, so a change to one output is made in one visible place.
 - Style or configuration shared by several files lives in one module they all import.
-- One concept per file, and the file name says which (`parse_usfm.py`, `PlaceMap.kt`). A file whose one-line description needs "and" between unrelated jobs is two files. Past about 500 lines, look for a concept to split out; split by concept, never to reach a number, and only under the Refactoring rules below. Folders group by feature, within the language's standard layout and the project's existing split.
+- One concept per file, and the file name says which (`parse_invoice.py`, `OrderList.kt`). A file whose one-line description needs "and" between unrelated jobs is two files. Past about 500 lines, look for a concept to split out; split by concept, never to reach a number, and only under the Refactoring rules below. Folders group by feature, within the language's standard layout and the project's existing split.
 
 Refactoring:
 - When code you touch is poorly structured (the same logic in several places, functions that do several jobs, unnamed numbers, settings scattered through function bodies, files past about 500 lines or holding several concepts), refactor it as part of the work if it is small, or say so and propose it if it is large. Don't clean up code that is unrelated to the task; ask first.

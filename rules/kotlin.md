@@ -15,7 +15,7 @@ Style:
 - Kotlin official coding conventions; match the file's formatting.
 - `val` over `var`; `data class` for records; `sealed interface` for fixed choices, with `when` exhaustive and no `else` that hides a new case.
 - No `!!`. Handle null explicitly, or fail with `requireNotNull(x) { "..." }` and `check` messages that name the value.
-- Keep the package layout of the project (`core/domain`, `core/data`, `core/di`, `ui`); a new class goes in the layer it belongs to.
+- Keep the package layout of the project (for example one package per layer: domain, data, ui); a new class goes in the layer it belongs to.
 - KDoc is one short line, like any other docstring (see `code.md`).
 
 Coroutines and Flow:

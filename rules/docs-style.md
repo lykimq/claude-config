@@ -13,7 +13,7 @@ Two kinds of doc follow their own format and are exempt where it differs: a manu
 
 - H1 is the doc's name, or the article title for a report or manuscript. The first paragraph says what the doc covers and who it is for, and links the related docs in one sentence.
 - A doc longer than about 300 lines has a list headed "Contents" right after that paragraph, listing the H2 sections only. Shorter docs have none.
-- H2 for sections, H3 for subsections, H4 at most. Headings are sentence case and say what the section holds ("Results folder", "One build step"), not slogans. Report-type docs may number their headings ("3.2 Deadline") so that the text can refer to them. No maths in headings: it breaks the anchors.
+- H2 for sections, H3 for subsections, H4 at most. Headings are sentence case and say what the section holds ("Results folder", "One build step"), not slogans. Report-type docs may number their headings ("3.2 Setup") so that the text can refer to them. No maths in headings: it breaks the anchors.
 - No horizontal rules (`---`) between sections; the headings separate them.
 - No term before its definition. Every term, symbol, abbreviation, label, setting name or concept with a project meaning (method and variant names, symbols, labels, ordinary words used with a project meaning) is defined at or before its first use in the doc, including in captions, tables and the abstract. A short definition in the sentence, or a link at first use to the section or doc that defines it, both count; a definition further down or in another doc without a link does not. A manuscript defines every term in its own text. A doc that uses many terms may keep a glossary and link to it at first use.
 
@@ -29,7 +29,7 @@ Two kinds of doc follow their own format and are exempt where it differs: a manu
 - Symbols in `$...$`, defined at first use. ASCII files may use `$...$` as long as the LaTeX is ASCII.
 - Commands in fenced blocks with a language tag. Examples are copyable as written and run from the repository root; usage lines with placeholders (`<verb>`, `[--flag]`) are allowed.
 - Directory trees and other text pictures in a `text` fence, with ASCII characters in ASCII files.
-- Cross-references are links (`[section 3.2](#32-deadline)`), not bare "section 3.2". Links are relative paths; anchors must resolve.
+- Cross-references are links (`[section 3.2](#32-setup)`), not bare "section 3.2". Links are relative paths; anchors must resolve.
 - Bold only in captions and, rarely, for one key term at its definition. No bold in table cells.
 
 ## Voice
@@ -51,7 +51,7 @@ Write as a developer explaining the project to a colleague who has not seen the 
 - Prefer a figure when the idea is spatial, a comparison across settings, or a process that prose needs many sentences for. Use a Mermaid diagram for structure and flow, and a generated image for data. Use an animation only when change over time is the point, and put it next to a still figure of the same case. A figure supplements the text and never replaces it: a sentence before it says what to look at, and the finding is also stated in words.
 - Images come from a script in the repository, never drawn by hand, so they can be regenerated. Alt text is a short sentence-case description.
 - After each image, a caption in three parts, always in this order:
-  1. `**Figure N: Title.**` with the conditions (sizes, rule, deadline) in the title, then one or two sentences with the finding the reader should take away.
+  1. `**Figure N: Title.**` with the conditions (dataset, sizes, settings) in the title, then one or two sentences with the finding the reader should take away.
   2. A blank line, then a bullet list on how to read it. `- Marks:` first, for what is shared by all panels (what a point, line, colour, marker shape, hollow marker, bar or shading means); then one bullet per panel (`- Left:`, `- Middle:`, `- Right:`, `- Top:`, or `- Panels:` when the panels differ only in one setting). A single-panel figure has only `- Marks:`. Each bullet follows the colon rule above.
   3. A blank line, then the optional `*Data:* <link or command>` line.
 - Before each table: `**Table N: Title.**` with units in the header row. Text columns are left-aligned (`:---`), number columns centred (`:---:`), the same in every table of a doc.

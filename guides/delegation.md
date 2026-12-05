@@ -1,6 +1,6 @@
 # Working with outside AI tools
 
-Claude Code stays the lead: it splits the work, writes each brief, checks every result against the code and the project checks, and makes every real edit and commit itself. Antigravity (`agy`), Codex CLI (`codex`, ChatGPT account) and Mistral Vibe (`vibe`) work as a team under it, in two ways:
+Claude Code stays the lead: it splits the work, writes each brief, checks every result against the code and the project checks, and makes every real edit and commit itself. Antigravity (`agy`), Codex CLI (`codex`) and Mistral Vibe (`vibe`) work as a team under it, in two ways:
 
 - **edit**: they do well-specified work in a scratch worktree; Claude reviews the diff and copies the accepted parts back.
 - **review**: they read and answer, without editing: critique of a plan, code review, debugging hypotheses, security findings, test ideas, lookups. A second model sees mistakes Claude's own reading shares with its earlier reasoning.
@@ -17,7 +17,7 @@ This guide applies only after the user has agreed that code from their projects 
 | Work | Outside tools | Main session |
 | :--- | :--- | :--- |
 | Plan | review: `codex heavy` and `agy heavy` in parallel, asked for weak points, missing cases and risks of the draft plan | writes the plan, decides which points to take, records them in the plan |
-| Code, repetitive | edit: `agy standard` (many files, Kotlin and Compose boilerplate) or `codex standard` (one module) | brief, review, copy back, `/verify-change` |
+| Code, repetitive | edit: `agy standard` (many files, boilerplate) or `codex standard` (one module) | brief, review, copy back, `/verify-change` |
 | Code, core logic | review: `codex standard` reads Claude's diff for correctness | writes it |
 | Tests | edit: `codex standard` writes tests after an existing pattern | checks each test fails without the change |
 | Optimise | review: `codex heavy` lists hot spots and ideas | measures before and after; keeps only measured gains |
@@ -41,9 +41,8 @@ Hand out edit work when the brief can name the files, the pattern and the condit
 | standard: most edits and reviews | `gemini-4-neon-high` | `gpt-reserve`, effort medium | same |
 | heavy: plans, debugging, security | `gemini-4-neon-xhigh` | `gpt-reserve`, effort xhigh | same |
 
-- On a free plan `vibe` may offer one model; use it for light work and as an extra opinion.
+- If a tool offers only one model, use it for light work and as an extra opinion.
 - Change the table only after comparing models on a real task.
-- Gemini CLI is not used: its Google login fails with "This client is no longer supported for Gemini Code Assist for individuals".
 
 ## How
 
@@ -59,6 +58,6 @@ Several edit runs at once only on tasks that touch different files (see "Paralle
 ## Lessons from trials
 
 - Review only a tree that nothing else is writing to. A review of a snapshot taken while another session was still writing reported a missing function that the other session added seven minutes later.
-- `codex light` wrote `\\x` where the source has `\x`; `agy light`, `codex standard` and `vibe` got the same 22-line task right. Use light only where the check is exact.
+- On a 22-line parser task, a light tier doubled a backslash that the source has once, while the standard tiers got it right. Use light only where the check is exact.
 - Headless `agy` stops with no output when a shell command is denied; the script allows read-only commands and tells it to use file tools.
 - `vibe` can fail with a server error (HTTP 520 from mistral.ai); rerun once, then use another tool.

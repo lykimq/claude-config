@@ -33,7 +33,7 @@ case $tool:$tier in
   *) echo "unknown tool or tier: $tool $tier (tools: agy codex vibe; tiers: light standard heavy)" >&2; exit 2 ;;
 esac
 
-export PATH="$HOME/.npm-global/bin:$HOME/.gemini/bin:$HOME/.local/bin:$PATH"
+command -v "$tool" >/dev/null || { echo "$tool not found on PATH" >&2; exit 2; }
 base=$HOME/.cache/claude-delegate
 wt=$base/$(basename "$repo")-$mode-$tool-$(date +%Y%m%d-%H%M%S)
 log=$wt.log

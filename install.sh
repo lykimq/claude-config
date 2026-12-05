@@ -28,15 +28,21 @@ install_file() {
   fi
   mkdir -p "$(dirname "$target")"
   cp "$src/$rel" "$target"
+  # Only the scripts this installer ships become executable, not the user's own.
+  case $rel in *.sh) chmod +x "$target" ;; esac
 }
 
 cd "$src"
 while IFS= read -r rel; do
   install_file "${rel#./}"
 done < <(find CLAUDE.md agents skills rules guides hooks scripts -type f)
-chmod +x "$dst"/scripts/*.sh "$dst"/skills/config-audit/check.sh
 
 if [ -e "$dst/settings.json" ] && ! cmp -s settings.json "$dst/settings.json"; then
+  # A settings.json.new left from an earlier run may hold the user's merge work.
+  if [ -e "$dst/settings.json.new" ] && ! cmp -s settings.json "$dst/settings.json.new"; then
+    mkdir -p "$backup"
+    cp -p "$dst/settings.json.new" "$backup/settings.json.new"
+  fi
   cp settings.json "$dst/settings.json.new"
   echo "kept your ~/.claude/settings.json; merge ~/.claude/settings.json.new into it by hand"
 else

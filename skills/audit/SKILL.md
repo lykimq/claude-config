@@ -1,6 +1,6 @@
 ---
 name: audit
-description: Runs a whole-repository audit with the auditor agents (security, design, code, tests, docs, perf) in parallel, verifies their serious findings and writes one ranked report. Use when the user says "audit the project", "audit security", "kiểm tra bảo mật", "audit tests/docs/design", or before a repository goes public. Do not use for the current diff (use /code-review or /security-review).
+description: Runs a whole-repository audit with the auditor agents (security, design, code, tests, docs, perf) in parallel, verifies their serious findings and writes one ranked report. Use when the user says "audit the project", "audit security", "audit tests/docs/design", or before a repository goes public. Do not use for the current diff (use /code-review or /security-review).
 argument-hint: "[all|security|design|code|tests|docs|perf ...] [path]"
 disable-model-invocation: true
 ---

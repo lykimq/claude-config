@@ -14,9 +14,10 @@ import tokenize
 from pathlib import Path
 
 CODE_SUFFIXES = {".py", ".ts", ".tsx", ".rs", ".ml", ".mli", ".sh"}
+# Common computer-science venues; add the ones of your field.
 VENUES = (
-    "ECAI|AAMAS|IJCAI|PRIMA|AAAI|WOA|EUMAS|JACM|JAIR|AIJ|LICS|CAV|TACAS|KR|"
-    "CONCUR|FMSD|IC"
+    "NeurIPS|ICML|ICLR|ACL|EMNLP|CVPR|AAAI|IJCAI|KDD|SIGMOD|VLDB|OSDI|SOSP|"
+    "PLDI|POPL|ICSE|FSE|CAV|LICS|JACM"
 )
 CITATION = re.compile(
     rf"\b(?:{VENUES})\s?'?\d{{2,4}}[a-z]?\b"
