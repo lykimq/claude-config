@@ -36,9 +36,26 @@ OUT="$C/audits/$DATE"
 mkdir -p "$OUT"
 exec >>"$OUT/wrapper.log" 2>&1
 echo "start $(date -Is)"
+# A second run on the same day overwrites that day's report, so carry it from a copy; report.md
+# stays in place if this run fails before writing a new one.
+if [ -f "$OUT/report.md" ]; then
+  cp "$OUT/report.md" "$OUT/report-earlier.md"
+  PREVIOUS="$OUT/report-earlier.md"
+else
+  PREVIOUS=$(find "$C/audits" -mindepth 2 -maxdepth 2 -path "*/20??-??-??/report.md" ! -path "$OUT/*" | sort | tail -1)
+fi
+# Prompts since the previous run, at least 7 days, so a Sunday missed while the machine
+# was off is still covered by the next run.
+WINDOW_DAYS=7
+if [ -n "$PREVIOUS" ]; then
+  prev_name=$(basename "$(dirname "$PREVIOUS")")
+  prev_day=$(date -d "$prev_name" +%s) || { echo "error: audit folder name is not a date: '$prev_name'"; exit 1; }
+  since_prev=$(( ($(date -d "$DATE" +%s) - prev_day) / 86400 + 1 ))
+  [ "$since_prev" -gt "$WINDOW_DAYS" ] && WINDOW_DAYS=$since_prev
+fi
+# After PREVIOUS is found, and never its folder, so a short keep time does not drop the open items.
 find "$C/audits" -mindepth 1 -maxdepth 1 -type d -name '20??-??-??' -mtime +"$KEEP_DAYS" \
-  -print -exec rm -rf {} +
-PREVIOUS=$(find "$C/audits" -mindepth 2 -maxdepth 2 -path "*/20??-??-??/report.md" ! -path "$OUT/*" | sort | tail -1)
+  ! -path "${PREVIOUS%/*}" ! -path "$OUT" -print -exec rm -rf {} +
 
 # The extension folder changes with each update, so take the newest installed binary.
 CLAUDE_BIN=$(ls -d "$HOME_DIR"/.vscode/extensions/anthropic.claude-code-*-linux-x64 2>/dev/null | sort -V | tail -1)/resources/native-binary/claude
@@ -61,7 +78,7 @@ paths=("${existing[@]}")
 tar -C / --exclude=.claude/skills/synced --exclude=.claude/worktrees -czf "$OUT/backup.tar.gz" "${paths[@]}"
 
 bash "$HERE/check.sh" >"$OUT/check-before.txt" 2>&1
-python3 -I "$HERE/extract-user-messages.py" "$OUT/user-messages.md" 7 "$C" "${PROJECTS[@]}" ||
+python3 -I "$HERE/extract-user-messages.py" "$OUT/user-messages.md" "$WINDOW_DAYS" "$C" "${PROJECTS[@]}" ||
   echo "# User prompts: extraction failed, see wrapper.log" >"$OUT/user-messages.md"
 for p in "${PROJECTS[@]}"; do
   safe_git -C "$p" status --porcelain >"$OUT/git-before-$(slug "$p").txt" 2>/dev/null
@@ -96,13 +113,14 @@ done
   cat "$OUT/check-before.txt"
   echo '```'
   echo
-  echo "## Git log of each project (last 100 commits, a week of work)"
+  echo "## Git log of each project (last 150 commits)"
   for p in "${PROJECTS[@]}"; do
     echo
     echo "### $p"
     echo
     echo '```text'
-    safe_git -C "$p" log --oneline -100 2>&1
+    # A count, not a date range: it bounds the prompt, which is one argv string.
+    safe_git -C "$p" log --oneline -150 2>&1
     echo '```'
   done
 } >"$OUT/prompt.md"
@@ -111,12 +129,22 @@ done
 # instructions; these rules keep such text from editing what this script or a hook runs.
 # A leading // makes a rule path absolute.
 deny=("Edit(/$C/**/hooks/**)" "Edit(/$C/scripts/**)" "Edit(/$C/plugins/**)" "Edit(/$C/**/*.sh)"
-  "Edit(/$C/**/*.py)" "Edit(/$C/settings*.json)" "Edit(/$C/commands/**)" "Edit(/$C/output-styles/**)")
+  "Edit(/$C/**/*.py)" "Edit(/$C/settings*.json)" "Edit(/$C/commands/**)" "Edit(/$C/output-styles/**)" "Edit(/$C/.last-report-read)")
 for p in "${PROJECTS[@]}"; do
   deny+=("Edit(/$p/.claude/settings*.json)" "Edit(/$p/.claude/**/hooks/**)" "Edit(/$p/.claude/scripts/**)"
     "Edit(/$p/.claude/commands/**)" "Edit(/$p/**/*.sh)" "Edit(/$p/**/*.py)" "Edit(/$p/.mcp.json)"
     "Edit(/$p/.git/**)" "Edit(/$p/.githooks/**)" "Edit(/$p/.vscode/**)" "Edit(/$p/.envrc)")
 done
+
+# The prompt goes to claude as one argument, which Linux caps at 128 KiB.
+prompt_bytes=$(wc -c <"$OUT/prompt.md")
+if [ "$prompt_bytes" -ge 131072 ]; then
+  msg="error: prompt.md is $prompt_bytes bytes, over the 131072-byte argument limit; list fewer projects in $PROJECTS_FILE"
+  echo "$msg"
+  # A report, so the next session tells the user that this run did not happen.
+  printf '# Config audit did not run\n\n%s\n' "$msg" >"$OUT/report.md"
+  exit 1
+fi
 
 cd "$C" || exit 1
 status=0
