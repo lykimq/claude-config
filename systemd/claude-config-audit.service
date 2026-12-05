@@ -1,0 +1,7 @@
+[Unit]
+Description=Daily audit and update of the Claude setup (~/.claude and project configs)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash %h/.claude/scripts/daily-config-audit.sh
+TimeoutStartSec=1h

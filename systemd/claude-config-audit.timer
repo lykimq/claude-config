@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the Claude setup audit at the end of each workday
+
+[Timer]
+OnCalendar=*-*-* 19:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,3 @@
+# Projects the daily config audit reads, one directory per line (~ is expanded).
+# Lines starting with # are ignored.
+# ~/my-project

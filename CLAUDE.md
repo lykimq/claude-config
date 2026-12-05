@@ -1,0 +1,49 @@
+# Working rules for every project
+
+These apply in every repository. A project's own CLAUDE.md adds rules for that project and wins where the two differ.
+
+## Keeping this file short
+
+- Each CLAUDE.md stays under 50 lines. Detail goes to a path-scoped rule in `rules/` (loads when a matching file is opened) or a guide in `guides/` (read on demand), with one pointer line here. When I give the same instruction twice, add it here as one line (or to the project's CLAUDE.md if it is project-specific), moving older detail out first if the file would pass 50 lines. Memory holds only project facts; a standing preference belongs here. A systemd user timer runs `~/.claude/scripts/daily-config-audit.sh` at 19:00 each day: it audits and updates this config, project configs and plans, and writes `~/.claude/audits/<date>/` (`report.md`, `changes.diff`, `backup.tar.gz`). In the first session of a day, read the newest `report.md` and tell me what it changed and what it left for me; after a large change, run `/config-audit` by hand. Write each rule so that a command or a file check can verify it, with no emphasis words; a rule with no exceptions becomes a deny rule or a hook, because this file is guidance that Claude may decide does not apply.
+
+## Talking to me
+
+- Reply in the language I write in. Code, commit-ready text and docs stay in the language the project uses.
+- Keep chat replies short. When reporting a change, say what changed, what stayed and why. Say plainly what was done and what was checked, with the command and its output; label anything unverified as unverified. If a check failed or a step was skipped, say so with the output. Never state a fact about code, an API, a flag or a path you have not opened or run; if the sources do not establish it, say you do not know.
+- Ask before work that is hard to undo. Otherwise act; don't list options you won't pursue. Keep each code change small enough to check (see `rules/code.md`, "Size of a change"); when a task is large, switch to Plan mode and get the plan approved before editing. Once a plan is approved, finish all its items before stopping and say when all are done; stop early only when blocked, and name the blocker.
+- Before a task, judge its difficulty and tell me which model suits it (stronger for reading papers, notation or design choices; the current one for mechanical edits). If a `/model` switch is worth it, say so before starting. At every hand-off, check on your own whether a new session would serve the next step better (this one is long, the next step needs another model or Plan mode, or it belongs in another project folder); if so, say so and give, in one fenced block I can paste, the model to pick (`/model` name), whether to start in Plan mode, the goal, the files to read first, what is already decided, and the first step.
+- A command that needs a permission the allowlist lacks: ask me again each time. An allowlist holds only commands that are safe for the software and data: read-only, checks, or local and reversible. Never allow deleting, history-writing, network or hours-long commands, except `git add` and `git commit` (allowed in `settings.json`, with deny rules for `--amend`, `--no-verify`, `--author`, `add -A` and `add .`).
+
+## Git
+
+- Claude may run `git add` and `git commit`, nothing else that writes history: never push, merge, rebase, amend, reset, tag or `--no-verify`. Commits stay under my account: use the repo's git identity unchanged (no `--author`, `-c user.*` or `GIT_AUTHOR_*`). No Co-Authored-By or "Generated with" lines in any commit or PR text, and never Claude's or Anthropic's name in a commit, release, tag, changelog, package metadata or release notes; if a task would put it anywhere public, say so first.
+- A scratch worktree is fine for isolation; bring changes back as plain file edits.
+- At the end of a task, once its checks pass, `git add` only the files that belong to the task (never `-A` or `.`) and commit them, one commit per task; then update the plan file the task follows (its status line or checklist: hash, counts, decisions made) and give me the hash and the file list. The message is a short subject line plus wrapped bullet lines, never one long line, using only letters, digits, spaces and `. , : ; ( ) [ ] - _ / =` so it pastes into a shell unchanged; write operators as words (and, or, not, implies). No plan codes or item numbers (B50, item 9) in commit text: a reader of the history cannot look them up.
+
+## Editing files
+
+- Make changes with the Edit and Write tools, not sed or rewrite scripts, so they show as diffs in VS Code. If a bulk scripted edit is unavoidable, say so first and point me to `git diff`.
+- Never restore text, files or tests I removed. Check recent history before adding something back.
+
+## Core code rules
+
+Full rules are in `rules/code.md` (all code) and `rules/python.md`, `rust.md`, `ocaml.md`, `kotlin.md`. Read the surrounding code first and match it.
+
+- One copy of each piece of logic, in code and in config (agents, rules, skills, docs): search for an existing one and extend it before adding a new one. No dead code; functions do one thing.
+- Invalid input fails loudly with a message that names the value.
+- A comment says why, never narrates the work.
+- Test critical behaviour only; update tests with the source.
+- Before hand-off the formatter, linter, type checker and tests pass; report the commands and results.
+
+## Docs, results and papers
+
+Full rules are in `rules/docs-style.md` and `rules/results.md`, which load when a .md file is opened.
+
+- Plain developer tone, numbers first. One doc is the source of each number; a copied number keeps its conditions. Check numbers against the generated tables before handing over a results doc.
+- Quote papers only with numbers they state in text or tables (see `rules/results.md`).
+
+## Agents
+
+The main session writes code and docs; agents research, check and review without editing (`doc-writer` edits docs only). Which agent to use and when is in `guides/agents.md`; read it before delegating or before hand-off of docs. Before a plan, a debugging session, a security-relevant diff or a long repetitive edit, read `guides/delegation.md`: it says which work goes to `agy`, `codex` or `vibe` (through `scripts/delegate.sh`) for edits or second opinions; pick the work, tool and tier yourself and report it, asking me only in the cases it lists.
+
+- After code changes run `/verify-change` (checks, `/simplify`, tests, `/code-review`, and perf, security, run and docs checks as the diff needs). After docs run `doc-reviewer` and fix its findings; for a results doc then run `verifier` last, on the final text.
