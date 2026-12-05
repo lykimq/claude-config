@@ -1,4 +1,4 @@
-"""PreToolUse hook on Bash: deny git calls that rewrite or publish history.
+"""PreToolUse hook on Bash: deny git and gh calls that lose work, ask about unknown ones.
 
 Deny rules match only a command's start; this guards against mistakes, not a hostile command.
 """
@@ -8,26 +8,55 @@ import os
 import posixpath
 import re
 import sys
+from collections.abc import Callable
+from dataclasses import dataclass
 
-BLOCKED_SUBCOMMANDS = {"push", "merge", "rebase", "reset", "tag"}
-BLOCKED_LONG = {
-    "commit": ("--amend", "--no-verify", "--author", "--all"),
-    "add": ("--all", "--no-ignore-removal", "--update"),
-}
-BLOCKED_SHORT = {"commit": "an", "add": "Au"}
-# Short commit options with a value: letters after them are the value, not flags.
-VALUE_SHORT = {"commit": "mFcCtSu"}
-# Of those, the ones whose value may be the next word (-S and -u take it only attached).
-NEXT_WORD_VALUE = {"commit": "mFcCt"}
-VALUE_LONG = {
-    "commit": {
-        "--message", "--file", "--reuse-message", "--reedit-message", "--template",
-        "--trailer", "--date", "--cleanup", "--fixup", "--squash", "--pathspec-from-file",
-    },
+# ("deny" or "ask", the rule that decided it)
+Verdict = tuple[str, str]
+# An option as given (`--am` stays `--am`) and its value, if it takes one.
+Option = tuple[str, str | None]
+
+READ_ONLY = {
+    "status", "log", "diff", "show", "blame", "grep", "shortlog", "describe", "rev-parse",
+    "rev-list", "ls-files", "ls-tree", "cat-file", "merge-base", "for-each-ref", "show-ref",
+    "check-ignore", "check-attr", "name-rev", "whatchanged", "range-diff", "count-objects",
+    "var", "help", "version", "show-branch",
 }  # fmt: skip
+ALWAYS_DENIED = {
+    "push", "merge", "rebase", "reset", "tag", "pull", "cherry-pick", "revert", "am",
+    "update-ref", "symbolic-ref", "filter-branch", "filter-repo", "replace", "prune", "gc",
+    "repack", "maintenance", "clean", "checkout", "notes",
+}  # fmt: skip
+# `-c` keys that change who commits, which hooks run, or what program git starts (names ignore case).
+GUARDED_KEYS = (
+    "core.hookspath", "core.worktree", "core.fsmonitor", "core.sshcommand", "core.pager",
+    "core.editor", "core.gitproxy", "sequence.editor", "diff.external", "credential.",
+    "protocol.", "gpg.", "pager.", "filter.", "user.", "author.", "committer.", "alias.",
+    "include.", "includeif.", "interactive.difffilter", "core.askpass",
+    "core.alternaterefscommand",
+)  # fmt: skip
+# Endings of per-name keys that run a program: `remote.origin.uploadpack`, `diff.x.command`.
+GUARDED_KEY_ENDS = (
+    ".uploadpack",
+    ".receivepack",
+    ".command",
+    ".driver",
+    ".textconv",
+    ".helper",
+    ".cmd",
+)
+GUARDED_ENV = re.compile(
+    r"(GIT_AUTHOR_\w*|GIT_COMMITTER_\w*|GIT_CONFIG\w*|GIT_DIR|GIT_WORK_TREE|GIT_INDEX_FILE"
+    + r"|GIT_EXEC_PATH|GIT_EXTERNAL_DIFF|GIT_SSH\w*|GIT_EDITOR|GIT_SEQUENCE_EDITOR"
+    + r"|GIT_ASKPASS|GIT_PAGER)(\+?=.*)?",
+    re.DOTALL,
+)
+# Words between a launcher and its program: `timeout 5`, `uv run`, `taskset 0x1`.
+LAUNCHER_ARG = re.compile(r"-.*|\d+(\.\d+)?[smhd]?|0x[0-9a-fA-F]+|run|exec", re.DOTALL)
+# Builtins whose arguments set shell variables, with or without a value.
+DECLARE = {"export", "declare", "typeset", "readonly", "local", "setenv"}
 # Normalised paths that take every change, as `add -A` or `commit -a` do.
 BLOCKED_PATHSPECS = {".", "*", "/"}
-PATHSPEC_SUBCOMMANDS = {"add", "commit"}
 # Global options of git that take the next word as their value.
 GLOBAL_WITH_VALUE = {
     "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix",
@@ -41,11 +70,12 @@ SHELLS = {
 SUBSTITUTED = "\0substituted\0"
 WRAPPERS = {
     "sudo", "env", "nohup", "timeout", "xargs", "nice", "ionice", "time", "command",
-    "exec", "stdbuf", "uv", "uvx", "find", "parallel", "flock", "watch",
+    "exec", "stdbuf", "uv", "uvx", "find", "parallel", "flock", "watch", "setsid",
+    "taskset", "chrt",
 }  # fmt: skip
 # Words that may come before a command's program.
-KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{"}
-ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=.*", re.DOTALL)
+KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{", "coproc"}
+ASSIGNMENT = re.compile(r"[A-Za-z_]\w*\+?=.*", re.DOTALL)
 # Long options git accepts by a unique prefix, so a prefix this long counts as the option.
 MIN_PREFIX = 4
 WORD_END = " \t\r\n;&|()<>"
@@ -56,69 +86,407 @@ def is_long(name: str, option: str) -> bool:
     return name == option or (len(name) >= MIN_PREFIX and option.startswith(name))
 
 
-def blocked_option(sub: str, word: str) -> tuple[str | None, bool]:
-    """The rule a word after `git <sub>` breaks, and whether the next word is its value."""
-    if word.startswith("--"):
-        name = word.split("=", 1)[0]
-        for option in BLOCKED_LONG.get(sub, ()):
-            if is_long(name, option):
-                return f"git {sub} {option}", False
-        takes_value = any(is_long(name, o) for o in VALUE_LONG.get(sub, ()))
-        return None, "=" not in word and takes_value
-    letters = word[1:]
-    for k, letter in enumerate(letters):
-        if letter in BLOCKED_SHORT.get(sub, ""):
-            return f"git {sub} -{letter}", False
-        if letter in VALUE_SHORT.get(sub, ""):
-            ends_word = k == len(letters) - 1
-            return None, ends_word and letter in NEXT_WORD_VALUE.get(sub, "")
-    return None, False
+@dataclass(frozen=True)
+class Grammar:
+    """The options of one command that take a value, so a value is never read as an option."""
+
+    short: str = ""  # value attached (`-mx`) or the next word
+    attached: str = ""  # value only attached (`-Skey`); alone it takes none
+    long: frozenset[str] = frozenset()  # value after `=` or the next word
 
 
-def check_git_call(args: list[str], cwd: str) -> str | None:
-    """The rule broken by `git <args>` run in cwd, or None."""
+def grammar(short: str = "", attached: str = "", long: str = "") -> Grammar:
+    return Grammar(short, attached, frozenset(long.split()))
+
+
+def parse(words: list[str], spec: Grammar) -> tuple[list[Option], list[str]]:
+    """The options and operands of `words`; bundles split (`-am`), `--` ends the options."""
+    options: list[Option] = []
+    operands: list[str] = []
+    k = 0
+    while k < len(words):
+        word = words[k]
+        following = words[k + 1] if k + 1 < len(words) else None
+        if word == "--":
+            operands += words[k + 1 :]
+            break
+        if word.startswith("--"):
+            name, eq, value = word.partition("=")
+            takes_value = any(is_long(name, o) for o in spec.long)
+            options.append((name, value if eq else following if takes_value else None))
+            if takes_value and not eq:
+                k += 1
+        elif word.startswith("-") and len(word) > 1:
+            for j, letter in enumerate(word[1:], 2):
+                if letter in spec.short + spec.attached:
+                    if j < len(word):
+                        options.append(("-" + letter, word[j:]))
+                    elif letter in spec.short:
+                        options.append(("-" + letter, following))
+                        k += 1
+                    else:
+                        options.append(("-" + letter, None))
+                    break
+                options.append(("-" + letter, None))
+        else:
+            operands.append(word)
+        k += 1
+    return options, operands
+
+
+def has(options: list[Option], *names: str) -> str | None:
+    """The first of `names` given among the options; a long name also matches a prefix git accepts."""
+    for given, _ in options:
+        for name in names:
+            if given == name or (name.startswith("--") and is_long(given, name)):
+                return name
+    return None
+
+
+def deny(rule: str) -> Verdict:
+    return "deny", rule
+
+
+def ask(rule: str) -> Verdict:
+    return "ask", rule
+
+
+def classify(
+    action: str, allowed: set[str], denied: set[str], label: str
+) -> Verdict | None:
+    """Deny an action in `denied`, pass one in `allowed`, ask about any other."""
+    rule = f"{label} {action}".rstrip()
+    if action in denied:
+        return deny(rule)
+    return None if action in allowed else ask(rule)
+
+
+COMMIT = grammar(
+    short="mFcCt",
+    attached="Su",
+    long="--message --file --reuse-message --reedit-message --template --trailer --date "
+    + "--cleanup --fixup --squash --pathspec-from-file",
+)
+ADD = grammar(long="--pathspec-from-file")
+READ_ONLY_GRAMMAR = grammar(attached="O")  # `git grep -Oless`: the pager is attached
+RESTORE = grammar(short="s", long="--source --pathspec-from-file --conflict")
+WORKTREE = grammar(short="bB", long="--reason --expire")
+CONFIG = grammar(
+    short="f", long="--file --blob --type --default --comment --value --url"
+)
+APPLY = grammar(short="pC", long="--exclude --include --directory")
+FETCH = grammar(
+    short="jo",
+    long="--depth --deepen --shallow-since --shallow-exclude --jobs --negotiation-tip "
+    + "--server-option --filter --upload-pack --refmap --recurse-submodules-default",
+)
+SWITCH = grammar(short="cC", long="--create --force-create --orphan --conflict")
+BRANCH = grammar(
+    short="u",
+    long="--contains --no-contains --merged --no-merged --points-at --sort --format "
+    + "--set-upstream-to",
+)
+# Per subcommand that takes paths: its grammar and the options that take every change or force.
+PATHSPEC = {
+    "commit": (COMMIT, ("-a", "-n", "--amend", "--no-verify", "--author", "--all")),
+    "add": (ADD, ("-A", "-u", "--all", "--no-ignore-removal", "--update")),
+    "rm": (ADD, ("-f", "--force")),
+}  # fmt: skip
+
+
+def check_pathspec(sub: str, args: list[str], cwd: str) -> Verdict | None:
+    """`add`, `commit`, `rm`: no option taking every change or forcing, no whole tree."""
+    spec, blocked_options = PATHSPEC[sub]
+    options, paths = parse(args, spec)
+    blocked = has(options, *blocked_options)
+    if blocked:
+        return deny(f"git {sub} {blocked}")
+    if has(options, "--pathspec-from-file"):
+        return ask(f"git {sub} --pathspec-from-file")
+    whole = next((p for p in paths if is_whole_tree(p, cwd)), None)
+    return deny(f"git {sub} {whole}") if whole else None
+
+
+def check_commit(sub: str, args: list[str], cwd: str) -> Verdict | None:
+    """Reusing another commit's message (`-C x`) copies its author unless `--reset-author`."""
+    options, _ = parse(args, COMMIT)
+    reused = has(options, "-C", "-c", "--reuse-message", "--reedit-message")
+    # The last of `--reset-author` and `--no-reset-author` wins.
+    resets = [is_long(n, "--reset-author") for n, _ in options]
+    resets = [
+        r for r, (n, _) in zip(resets, options) if r or is_long(n, "--no-reset-author")
+    ]
+    if reused and not (resets and resets[-1]):
+        return deny(f"git commit {reused} without --reset-author")
+    return check_pathspec(sub, args, cwd)
+
+
+def denied_options(
+    spec: Grammar, *names: str
+) -> Callable[[str, list[str], str], Verdict | None]:
+    """A check that denies `names` and passes every other form."""
+
+    def check_options(sub: str, args: list[str], _cwd: str) -> Verdict | None:
+        blocked = has(parse(args, spec)[0], *names)
+        return deny(f"git {sub} {blocked}") if blocked else None
+
+    return check_options
+
+
+def check_action(
+    spec: Grammar, allowed: set[str], denied: set[str], default: str = ""
+) -> Callable[[str, list[str], str], Verdict | None]:
+    """A check on the first operand (`stash drop`), decided by `classify`."""
+
+    def check_first_operand(sub: str, args: list[str], _cwd: str) -> Verdict | None:
+        # Words after `--` are paths (`git stash -- a.py`), never the action.
+        operands = parse(args[: args.index("--")] if "--" in args else args, spec)[1]
+        return classify(
+            operands[0] if operands else default, allowed, denied, f"git {sub}"
+        )
+
+    return check_first_operand
+
+
+def check_restore(_sub: str, args: list[str], _cwd: str) -> Verdict | None:
+    """Unstaging is safe; restoring the working tree discards edits."""
+    options, _ = parse(args, RESTORE)
+    if has(options, "-S", "--staged") and not has(options, "-W", "--worktree"):
+        return None
+    return deny("git restore (the working tree)")
+
+
+def check_worktree(_sub: str, args: list[str], _cwd: str) -> Verdict | None:
+    """`add`, `list` and `prune` pass; `add -B` resets a branch; a forced `remove` loses edits."""
+    options, operands = parse(args, WORKTREE)
+    action = operands[0] if operands else ""
+    if action == "add" and has(options, "-B"):
+        return deny("git worktree add -B")
+    if action == "remove" and has(options, "-f", "--force"):
+        return deny("git worktree remove --force")
+    return classify(action, {"add", "list", "prune"}, set(), "git worktree")
+
+
+def check_fetch(_sub: str, args: list[str], _cwd: str) -> Verdict | None:
+    """A plain fetch only adds; pruning, forcing and `+` refspecs delete or move refs."""
+    options, operands = parse(args, FETCH)
+    blocked = has(
+        options, "-p", "-P", "-f", "-u", "--prune", "--prune-tags", "--force",
+        "--update-head-ok", "--refmap", "--upload-pack",
+    )  # fmt: skip
+    if blocked:
+        return deny(f"git fetch {blocked}")
+    forced = next((o for o in operands if o.startswith("+")), None)
+    if forced:
+        return deny(f"git fetch {forced}")
+    # `src:dst` writes a ref the hook cannot judge; the remote's own refspec is the safe default.
+    mapped = next((o for o in operands if ":" in o), None)
+    return ask(f"git fetch {mapped}") if mapped else None
+
+
+CONFIG_WRITES = (
+    "-e", "--add", "--unset", "--unset-all", "--unset-regexp", "--replace-all",
+    "--rename-section", "--remove-section", "--edit",
+)  # fmt: skip
+CONFIG_READS = (
+    "-l", "--get", "--get-all", "--get-regexp", "--get-urlmatch", "--get-color",
+    "--get-colorbool", "--list",
+)  # fmt: skip
+# The subcommand forms of git 2.46 and later.
+CONFIG_WRITE_VERBS = {"set", "unset", "rename-section", "remove-section", "edit"}
+
+
+def check_config(_sub: str, args: list[str], _cwd: str) -> Verdict | None:
+    """Reads pass (`get`, `--get`, `--list`, one key); every write is denied."""
+    options, operands = parse(args, CONFIG)
+    write = has(options, *CONFIG_WRITES)
+    if write:
+        return deny(f"git config {write}")
+    if has(options, *CONFIG_READS):  # `git config --get set` reads the key `set`
+        return None
+    verb = operands[0] if operands else ""
+    if verb in CONFIG_WRITE_VERBS:
+        return deny(f"git config {verb}")
+    if verb in ("get", "list") or len(operands) <= 1:
+        return None
+    return deny(f"git config {verb}")
+
+
+def check_apply(_sub: str, args: list[str], _cwd: str) -> Verdict | None:
+    """Only a check or a summary of a patch passes."""
+    options, _ = parse(args, APPLY)
+    only_reads = not has(options, "--apply")
+    if only_reads and has(options, "--check", "--stat", "--numstat", "--summary"):
+        return None
+    return ask("git apply")
+
+
+def check_reflog(_sub: str, args: list[str], _cwd: str) -> Verdict | None:
+    """`expire`, `delete`, `drop` and `write` change the reflog; other forms show a ref's."""
+    operands = parse(args, grammar(short="n", long="--max-count"))[1]
+    action = operands[0] if operands else ""
+    changes = action in ("expire", "delete", "drop", "write")
+    return deny(f"git reflog {action}") if changes else None
+
+
+def check_submodule(_sub: str, args: list[str], cwd: str) -> Verdict | None:
+    """`status` and `summary` pass; `foreach` runs its words as a script, checked like `bash -c`."""
+    operands = parse(args, Grammar())[1]
+    action = operands[0] if operands else "status"
+    if action in ("status", "summary"):
+        return None
+    if action == "foreach":
+        script = " ".join(args[args.index("foreach") + 1 :])
+        inner = check(script, cwd)
+        if inner and inner[0] == "deny":
+            return inner
+    return ask(f"git submodule {action}")
+
+
+SWITCH_DENIED = ("-C", "-f", "--force-create", "--force", "--discard-changes", "--orphan")  # fmt: skip
+BRANCH_DENIED = (
+    "-d", "-D", "-f", "-m", "-M", "-c", "-C", "-u", "--delete", "--force", "--move",
+    "--copy", "--set-upstream-to", "--unset-upstream", "--edit-description",
+)  # fmt: skip
+
+CHECKED: dict[str, Callable[[str, list[str], str], Verdict | None]] = {
+    "add": check_pathspec,
+    "commit": check_commit,
+    "rm": check_pathspec,
+    "mv": denied_options(Grammar(), "-f", "--force"),
+    "switch": denied_options(SWITCH, *SWITCH_DENIED),
+    "branch": denied_options(BRANCH, *BRANCH_DENIED),
+    "stash": check_action(
+        grammar(short="m", long="--message --pathspec-from-file"),
+        allowed={"push", "save", "list", "show", "apply", "create", "store"},
+        denied={"drop", "clear", "pop", "branch"},
+        default="push",
+    ),
+    "reflog": check_reflog,
+    "remote": check_action(Grammar(), {"", "show", "get-url"}, set()),
+    "submodule": check_submodule,
+    "restore": check_restore,
+    "worktree": check_worktree,
+    "fetch": check_fetch,
+    "config": check_config,
+    "apply": check_apply,
+}
+
+
+def config_key(word: str, following: str) -> str:
+    """The key a global `-c` or `--config-env` option sets, lower case, or ''."""
+    if word in ("-c", "--config-env"):
+        setting = following
+    elif word.startswith("--config-env="):
+        setting = word.split("=", 1)[1]
+    elif word.startswith("-c"):
+        setting = word[2:]
+    else:
+        return ""
+    return setting.split("=", 1)[0].lower()
+
+
+def check_git_call(args: list[str], cwd: str) -> Verdict | None:
+    """The verdict on `git <args>` run in cwd: None when it passes."""
     i = 0
-    skips_hooks = False
     while i < len(args) and args[i].startswith("-"):
-        if args[i] == "--":
+        word = args[i]
+        if word == "--":
             return None
-        if args[i] == "-C" and i + 1 < len(args):
-            cwd = posixpath.join(cwd, expand(args[i + 1], cwd))
-        if args[i] in ("-c", "--config-env") and i + 1 < len(args):
-            skips_hooks |= redirects_hooks(args[i + 1])
-        elif args[i].startswith("--config-env="):
-            skips_hooks |= redirects_hooks(args[i].split("=", 1)[1])
-        i += 2 if args[i] in GLOBAL_WITH_VALUE else 1
+        following = args[i + 1] if i + 1 < len(args) else ""
+        if word == "-C":
+            cwd = posixpath.join(cwd, expand(following, cwd))
+        key = config_key(word, following)
+        if key.startswith(GUARDED_KEYS) or key.endswith(GUARDED_KEY_ENDS):
+            return deny(f"git -c {key}")
+        if word.startswith("--exec-path="):  # runs every subcommand from another folder
+            return deny("git --exec-path")
+        # Point git at another repository, as `GIT_DIR` and `GIT_WORK_TREE` do.
+        for moved in ("--git-dir", "--work-tree"):
+            if word == moved or word.startswith(moved + "="):
+                return deny(f"git {moved}")
+        i += 2 if word in GLOBAL_WITH_VALUE else 1
     if i >= len(args):
         return None
     sub, rest = args[i], args[i + 1 :]
     sub = "add" if sub == "stage" else sub  # git's own synonym
-    if sub in BLOCKED_SUBCOMMANDS:
-        return f"git {sub}"
-    if sub == "commit" and skips_hooks:
-        return "git -c core.hooksPath commit"  # same effect as --no-verify
-    paths: list[str] = []
-    is_value = False
-    for k, word in enumerate(rest):
-        if is_value:
-            is_value = False
-        elif word == "--":
-            paths += rest[k + 1 :]
-            break
-        elif word.startswith("-") and len(word) > 1:
-            reason, is_value = blocked_option(sub, word)
-            if reason:
-                return reason
-        else:
-            paths.append(word)
-    if sub in PATHSPEC_SUBCOMMANDS:
-        return next((f"git {sub} {p}" for p in paths if is_whole_tree(p, cwd)), None)
+    if sub in ALWAYS_DENIED:
+        return deny(f"git {sub}")
+    if sub in READ_ONLY:
+        # `--output=f` overwrites f; `-O`, `--open-files-in-pager` and
+        # `--ext-diff` run another program on the output.
+        options = parse(rest, READ_ONLY_GRAMMAR)[0]
+        runs = has(options, "--output", "-O", "--open-files-in-pager", "--ext-diff")
+        return ask(f"git {sub} {runs}") if runs else None
+    checker = CHECKED.get(sub)
+    return checker(sub, rest, cwd) if checker else ask(f"git {sub}")
+
+
+GH = grammar(
+    short="RXfFHqtpbBO",
+    long="--repo --method --field --raw-field --header --input --jq --template --hostname "
+    + "--cache --preview --title --body --body-file --base --head --output --pattern",
+)
+GH_READ = {
+    "pr": {"view", "list", "status", "diff", "checks"},
+    "issue": {"view", "list", "status"},
+    "repo": {"view", "list"},
+    "run": {"view", "list", "watch"},
+    "release": {"view", "list", "download"},
+    "auth": {"status"},
+}
+GH_DENIED = {
+    "pr": {"merge", "create", "new", "update-branch"},  # `new` is gh's alias of create
+    "repo": {"delete", "archive", "rename", "sync", "edit"},
+    "release": {"create", "new", "delete", "edit", "upload"},
+}
+GH_READ_GROUPS = {"help", "version", "status", "search"}
+
+
+def check_gh_call(args: list[str]) -> Verdict | None:
+    """The verdict on `gh <args>`: reads pass, publishing and deleting are denied."""
+    options, operands = parse(args, GH)
+    if not operands or operands[0] in GH_READ_GROUPS:
+        return None
+    group = operands[0]
+    action = operands[1] if len(operands) > 1 else ""
+    if group == "api":
+        return check_gh_api(options, action)
+    overwrites = has(options, "--clobber", "-O", "--output")
+    if group == "release" and action == "download" and overwrites:
+        return ask(f"gh release download {overwrites}")
+    return classify(
+        action, GH_READ.get(group, set()), GH_DENIED.get(group, set()), f"gh {group}"
+    )
+
+
+def check_gh_api(options: list[Option], endpoint: str) -> Verdict | None:
+    """Only GET passes; gh sends POST when fields are given without a method."""
+    if has(options, "--input"):
+        return deny("gh api --input")
+    if endpoint == "graphql":  # always POST, for a query as for a mutation
+        return ask("gh api graphql")
+    methods = [v for n, v in options if v and (n == "-X" or is_long(n, "--method"))]
+    sends = has(options, "-f", "-F", "--field", "--raw-field")
+    method = (methods[-1] if methods else "POST" if sends else "GET").upper()
+    return None if method == "GET" else deny(f"gh api --method {method}")
+
+
+def check_assignments(words: list[str]) -> Verdict | None:
+    """Deny setting git's identity, config or repository through the environment."""
+    k = program_index(words)
+    # `VAR=x` before the program or after a launcher (`timeout 5 env VAR=x`, `sudo VAR=x`).
+    # Only words before the launched program: `find . -name GIT_DIR=x` sets nothing.
+    assigned = words[:k]
+    if k < len(words) and basename(words[k]) in WRAPPERS:
+        assigned += words[k + 1 : launched_index(words)]
+    # `export VAR` names a variable without a value.
+    named = words[k + 1 :] if k < len(words) and words[k] in DECLARE else []
+    for word in assigned + named:
+        match = GUARDED_ENV.fullmatch(word)
+        if match and (match.group(2) or word in named):
+            return deny(f"{match.group(1)} in the environment")
     return None
-
-
-def redirects_hooks(setting: str) -> bool:
-    """True for a `-c` or `--config-env` value that sets core.hooksPath (git config names ignore case)."""
-    return setting.lower().startswith("core.hookspath")
 
 
 def is_whole_tree(path: str, cwd: str) -> bool:
@@ -362,14 +730,19 @@ def basename(word: str) -> str:
     return word.rsplit("/", 1)[-1]
 
 
-def nested_scripts(words: list[str], stdin: str | None) -> list[str]:
-    """Scripts a simple command runs through a shell (`bash -lc '...'`, `bash <<EOF`) or `eval`."""
+def program_index(words: list[str]) -> int:
+    """The index of a simple command's program, after shell keywords and `VAR=1` words."""
     start = 0
     while start < len(words) and (
         words[start] in KEYWORDS or ASSIGNMENT.fullmatch(words[start])
     ):
         start += 1
-    words = words[start:]
+    return start
+
+
+def nested_scripts(words: list[str], stdin: str | None) -> list[str]:
+    """Scripts a simple command runs through a shell (`bash -lc '...'`, `bash <<EOF`) or `eval`."""
+    words = words[program_index(words) :]
     if not words:
         return []
     if basename(words[0]) not in WRAPPERS:
@@ -413,24 +786,75 @@ def runs(name: str, args: list[str], stdin: str | None, is_program: bool) -> lis
     return []
 
 
-def check(command: str, cwd: str = "") -> str | None:
-    """The first rule the command breaks, or None; ValueError when it cannot be parsed."""
+def launched_index(words: list[str]) -> int:
+    """The index of the program, past launchers and their arguments (`timeout 5 uv run x`)."""
+    k = program_index(words)
+    while k < len(words) and basename(words[k]) in WRAPPERS:
+        k += 1
+        while k < len(words) and basename(words[k]) not in WRAPPERS:
+            word = words[k]
+            if ASSIGNMENT.fullmatch(word):  # `env GIT_PAGER=cat git x`
+                k += 1
+            elif LAUNCHER_ARG.fullmatch(word):
+                k += 1
+                # `sudo -u root`, `timeout -s KILL`: a short option's value, never a tool.
+                value = words[k] if k < len(words) else ""
+                if (
+                    re.fullmatch(r"-[A-Za-z]", word)
+                    and not value.startswith("-")
+                    and program_name(value) not in ("git", "gh")
+                    and basename(value) not in WRAPPERS
+                ):
+                    k += 1
+            else:
+                break
+    return k
+
+
+def tool_calls(words: list[str], cwd: str) -> list[Verdict]:
+    """Verdicts on the git and gh calls in a simple command; only the program may ask."""
+    program = launched_index(words)
+    verdicts: list[Verdict] = []
+    for i, word in enumerate(words):
+        # `vendor/git` is a folder, not git; `./git`, `~/bin/git` and `$HOME/bin/git` are git.
+        rooted = word.startswith(("./", "~", "$"))
+        name = basename(word) if rooted else program_name(word)
+        if name == "git":
+            verdict = check_git_call(words[i + 1 :], cwd)
+        elif name == "gh":
+            verdict = check_gh_call(words[i + 1 :])
+        else:
+            continue
+        # `echo git push` is denied, but `grep git docs` is no call to ask about.
+        if verdict and (verdict[0] == "deny" or i == program):
+            verdicts.append(verdict)
+    return verdicts
+
+
+def check(command: str, cwd: str = "") -> Verdict | None:
+    """The first deny in the command, else the first ask; ValueError when unparsable."""
     scanner = Scanner(command)
     _ = scanner.script(0, "")
+    asked: Verdict | None = None
     for words in scanner.commands:
         if words[0] == "cd" and len(words) > 1 and id(words) in scanner.top_level:
             cwd = posixpath.join(cwd, expand(words[1], cwd))
         stdin = next((body for owner, body in scanner.stdin if owner is words), None)
-        for script in nested_scripts(words, stdin):
-            reason = check(script, cwd)
-            if reason:
-                return reason
-        for i, word in enumerate(words):
-            if basename(word) == "git":
-                reason = check_git_call(words[i + 1 :], cwd)
-                if reason:
-                    return reason
-    return None
+        verdicts = [check_assignments(words)]
+        verdicts += [check(script, cwd) for script in nested_scripts(words, stdin)]
+        verdicts += tool_calls(words, cwd)
+        for verdict in verdicts:
+            if verdict and verdict[0] == "deny":
+                return verdict
+            asked = asked or verdict
+    return asked
+
+
+NOTES = {
+    "deny": "is not allowed: it can lose work, change history or identity, or publish "
+    + "(CLAUDE.md, Git); leave it to the user.",
+    "ask": "is not on git-safety's list of safe git and gh calls; check it before it runs.",
+}
 
 
 def decision(kind: str, reason: str) -> str:
@@ -456,13 +880,13 @@ def main() -> None:
         if not isinstance(command, str):
             raise TypeError(f"command is not a string: {command!r}")
         shown = command
-        reason = check(command, str(payload.get("cwd") or ""))
+        verdict = check(command, str(payload.get("cwd") or ""))
     except Exception as err:  # noqa: BLE001  any failure must ask: exit 1 lets the command run
         print(decision("ask", f"git-safety could not check ({err!r}): {shown[:500]}"))
         return
-    if reason:
-        note = "is not allowed (CLAUDE.md, Git); leave history changes to the user."
-        print(decision("deny", f"git-safety: `{reason}` {note}"))
+    if verdict:
+        kind, rule = verdict
+        print(decision(kind, f"git-safety: `{rule}` {NOTES[kind]}"))
 
 
 if __name__ == "__main__":

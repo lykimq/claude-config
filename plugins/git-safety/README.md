@@ -1,17 +1,42 @@
 # git-safety
 
-git-safety stops Claude from pushing or rewriting history. A rule in `CLAUDE.md` can only ask; a hook can refuse. The hook, `hooks/git_safety.py`, runs before every command of the Bash and Monitor tools (Monitor streams the output of a background process) and denies it when any git call in it is one of:
+git-safety stops Claude from deleting work, rewriting or publishing history, and changing who commits. A rule in `CLAUDE.md` can only ask; a hook can refuse. The hook, `hooks/git_safety.py`, runs before every command of the Bash and Monitor tools (Monitor streams the output of a background process) and gives each `git` and `gh` call in it one of three outcomes:
 
-- `git push`, `merge`, `rebase`, `reset` or `tag`, with any options;
-- `git commit` with `--amend`, `--no-verify` or `-n`, `--author`, `--all` or `-a`;
-- `git add` with `-A`, `--all`, `--no-ignore-removal`, `-u` or `--update`;
-- `git commit` with `-c core.hooksPath=...` or `--config-env=core.hooksPath=...` (it can point git at an empty hooks folder, which skips hooks as `--no-verify` does);
-- `git add` or `git commit` with a path that is any of:
+- passed: a call on its list of safe forms is left alone, and your own permission rules decide whether it runs or prompts;
+- denied: a call that deletes work, rewrites or publishes history, or changes who commits is refused;
+- asked: any other call, such as an alias (`git myalias`), a git plugin (`git lfs`), `git remote add` or `gh issue create`, waits for your yes.
+
+Install it with `/plugin install git-safety@checked-work`; it needs `python3` on the `PATH`.
+
+## Denied
+
+- `git push`, `pull`, `merge`, `rebase`, `reset`, `tag`, `cherry-pick`, `revert`, `am`, `checkout`, `clean`, `gc`, `prune`, `repack`, `maintenance`, `update-ref`, `symbolic-ref`, `filter-branch`, `filter-repo`, `replace` and `notes`, with any options. `checkout` is denied because it can discard a file's edits; use `git switch` to change branches;
+- `git commit` with `--amend`, `--no-verify` or `-n`, `--author`, `--all` or `-a`, and with `-C` or `-c` (reuse a commit's message), `--reuse-message` or `--reedit-message` unless `--reset-author` is given and not undone by a later `--no-reset-author` (reusing another commit's message copies its author);
+- `git add` with `-A`, `--all`, `--no-ignore-removal`, `-u` or `--update`; `git rm` with `-f` or `--force`; `git mv` with `-f` or `--force`;
+- `git branch` that deletes, renames, copies, forces or changes the upstream (`-d`, `-D`, `-m`, `-M`, `-c`, `-C`, `-f`, `-u`, `--unset-upstream`, `--edit-description`); `git switch` with `-C`, `-f`, `--discard-changes` or `--orphan`;
+- `git stash drop`, `clear`, `pop` and `branch` (each removes a stash entry); `git reflog expire`, `delete`, `drop` and `write`;
+- `git restore` without `--staged`, or with `--worktree` (both discard edits in the working tree);
+- `git fetch` with `--prune` or `-p`, `--prune-tags` or `-P`, `--force` or `-f`, `--update-head-ok` or `-u`, `--upload-pack`, `--refmap` or a refspec starting with `+` (a refspec with an explicit destination, `src:dst`, asks);
+- `git worktree add -B` and `git worktree remove --force`;
+- `git config` that writes any key (`set`, `unset`, `--add`, `--unset*`, `--replace-all`, `--edit`, a key with a value); reads such as `git config user.name` and `git config --list` pass;
+- `git submodule foreach` whose script holds a denied call; other `foreach` scripts ask;
+- `-c` or `--config-env` before the subcommand (also attached, `-cuser.email=x`) that sets a key changing who commits or which hooks run: `user.*`, `author.*`, `committer.*`, `alias.*`, `include.*`, `includeIf.*`, `core.hooksPath`, `core.worktree`;
+- `-c` or `--config-env` that sets a key making git start a program: `credential.*`, `protocol.*`, `gpg.*`, `pager.*`, `filter.*`, `core.fsmonitor`, `core.sshCommand`, `core.pager`, `core.editor`, `core.gitProxy`, `core.askPass`, `core.alternateRefsCommand`, `sequence.editor`, `diff.external`, `interactive.diffFilter`, or any key ending in `.uploadpack`, `.receivepack`, `.command`, `.driver`, `.textconv`, `.helper` or `.cmd`. Use `git --no-pager` instead of `-c core.pager=cat`;
+- `--exec-path=<dir>`, `--git-dir` and `--work-tree` before the subcommand;
+- `GIT_AUTHOR_*`, `GIT_COMMITTER_*`, `GIT_CONFIG*`, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_EXEC_PATH`, `GIT_EXTERNAL_DIFF`, `GIT_SSH*`, `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_ASKPASS` or `GIT_PAGER` set (`=` or `+=`) before a command or after a launcher (`env`, `sudo`, `timeout 5 env`), or named with `export`, `declare`, `local` and the like;
+- `gh pr merge`, `create` (or `new`) and `update-branch`, `gh repo delete`, `archive`, `rename`, `sync` and `edit`, `gh release create` (or `new`), `delete`, `edit` and `upload`, and `gh api` with any method but GET (fields without `-X GET` make it POST) or with `--input`; `gh api graphql`, which always sends POST, asks;
+- `git add`, `git commit` or `git rm` with a path that is any of:
   - one that covers a whole tree once normalised (`.`, `./`, `*`, `./*`, `/`, `..`, `../..`, `src/..`, `../repo` from inside `repo`);
   - the directory git runs in or a folder above it (absolute, or starting with `~`, `$HOME` or `$PWD`; the directory is the session's, changed by `cd dir &&` and `git -C dir`);
   - one starting with `:` (`:/`, `:!x`).
 
-`git stage` counts as `git add`.
+## Passed
+
+- read-only git subcommands, listed in `READ_ONLY` in `hooks/git_safety.py` (`status`, `log`, `diff`, `show`, `blame`, `grep`, `rev-parse`, `ls-files` and others). With `--output=<file>`, which overwrites the file, or with `-O`, `--open-files-in-pager` or `--ext-diff`, which start another program, they ask;
+- local changes in the forms not denied above: `add`, `commit`, `rm`, `mv`, `switch`, `branch`, `stash`, `restore --staged`, `fetch`, `worktree add|list|prune`, `config` reads, `reflog`, `remote -v|show|get-url`, `submodule status|summary` and `apply --check|--stat|--numstat|--summary`. For example `git commit -m x` passes and `git commit -a` is denied. `git stage` counts as `git add`;
+- `gh pr view|list|status|diff|checks`, `issue view|list|status`, `repo view|list`, `run view|list|watch`, `release view|list|download` (`download --clobber`, `-O` or `--output` asks), `auth status`, `help`, `version`, `status`, `search`, and `api` with GET.
+
+## How it reads a command
 
 It finds the call and the option in any position:
 
@@ -19,13 +44,30 @@ It finds the call and the option in any position:
 - after the options git takes before the subcommand (`git -C dir push`);
 - inside `$(...)`, backticks (nested ones too), `<(...)`, `>(...)` and `eval`;
 - in a script given to a shell with `-c`, as a heredoc or as a here-string (`bash -euo pipefail -c '...'`, `bash <<'EOF'`, `bash <<< '...'`, `fish -c`, `script -c`);
-- with the shell or `eval` after `VAR=1` or a shell keyword (`KEYWORDS` in the hook: `do`, `then`, `if`, `{` ...), or as the first shell or `eval` after a launcher (`WRAPPERS`: `sudo`, `env`, `xargs`, `timeout`, `find`, `uv`, `uvx` ...);
+- with the shell or `eval` after `VAR=1` or a shell keyword (`KEYWORDS` in the hook: `do`, `then`, `if`, `{`, `coproc` ...), or as the first shell or `eval` after a launcher (`WRAPPERS`: `sudo`, `env`, `xargs`, `timeout`, `find`, `uv`, `uvx`, `setsid` ...);
 - in bundled short options (`-nm`, `-am`) and in long options shortened to a prefix of at least 4 characters counting the two dashes (`--am`).
 
-Any other heredoc body (the lines between `<<EOF` and `EOF`) is not read as commands, so a commit message may name these commands; with an unquoted `<<EOF` its `$(...)` and backticks are still checked, since the shell runs them. The hook reads words, not what git will do, so `echo git push` is denied too.
+Three more rules decide what counts as a call:
 
-The hook asks you, instead of denying, when it cannot see enough: a command it cannot parse (unbalanced quotes, a heredoc with no end line), a shell run directly (not through a launcher) that reads its script from stdin (`echo ... | bash`, `bash < file`), a path for `git add` or `git commit` that a substitution may turn into a whole tree (`git add $(git diff --name-only)`; `"$(pwd)/src/a.py"` is fine), and any error the hook raises while checking. A hook that times out (20 s) or cannot start lets the command run.
+- Heredoc bodies: any other heredoc body (the lines between `<<EOF` and `EOF`) is not read as commands, so a commit message may name these commands; with an unquoted `<<EOF` its `$(...)` and backticks are still checked, since the shell runs them.
+- Words, not meaning: the hook reads words, not what git will do, so `echo git push` is denied too. A relative path such as `vendor/git` is a folder, not git; `./git`, `~/bin/git` and `$HOME/bin/git` are git.
+- Asking: an unknown call asks only when `git` or `gh` is the command's program. That includes the program after launchers, their options and values, and `VAR=x` words (`timeout -s KILL 5 git x`, `sudo -u root git x`, `env LC_ALL=C git x`, `uv run git x`). So `grep -rn git docs` and `uv run pytest -k git` run without a prompt.
 
-What it does not catch: git aliases, scripts that call git (including `bash script.sh`), commands built from variables (`g=git; $g push`), git subcommands not listed above (`pull`, `branch -f`, `update-ref`), the GitHub CLI (`gh pr merge` and `gh repo` commands can publish or merge), `core.hooksPath` set any other way than `-c` or `--config-env` on `git commit` (for example `git config`, `GIT_CONFIG_*`, or `-c` on `cherry-pick`), and identity changes through `-c user.*` or `GIT_AUTHOR_*`. Those are left to the rules in the starter `CLAUDE.md` (see [Starter](../../README.md#starter)). The deny rules in the starter `settings.json` stay as a second layer; a rule such as `Bash(git commit --amend*)` matches only a command that starts with that text, so `git commit -m x --amend` passes it.
+## Asked
 
-Tests (only in a clone of the repository, not in a marketplace install): from the repository root, `python3 -I -B -m pytest -p no:cacheprovider tests/` (needs pytest) checks that sample commands are denied, allowed or put to you as a question.
+Besides unknown calls, the hook asks you when it cannot see enough: a command it cannot parse (unbalanced quotes, a heredoc with no end line), a shell run directly (not through a launcher) that reads its script from stdin (`echo ... | bash`, `bash < file`), a path for `git add`, `git commit` or `git rm` that a substitution may turn into a whole tree (`git add $(git diff --name-only)`; `"$(pwd)/src/a.py"` is fine), `--pathspec-from-file` on those three, and any error the hook raises while checking.
+
+## What it does not catch
+
+- a command that runs while the hook cannot: if `python3` is missing or the hook takes more than 20 s, the command runs unchecked;
+- scripts that call git (including `bash script.sh`), and scripts that `watch` or `parallel` run from a quoted argument;
+- commands built from variables (`g=git; $g push`);
+- what an alias from `~/.gitconfig` runs (the hook asks about it but cannot tell you what it does);
+- an unknown git call after a launcher argument the hook does not recognise (`flock /tmp/l git x`, `find . -exec git x \;`): a denied call there is still denied, but an unknown one runs without a prompt;
+- a `GIT_AUTHOR_*` or `GIT_COMMITTER_*` variable already set in the environment Claude starts in, for example from a shell profile.
+
+Those are left to the rules in the starter `CLAUDE.md` (see [Starter](../../README.md#starter)). The deny rules in the starter `settings.json` stay as a second layer; a rule such as `Bash(git commit --amend*)` matches only a command that starts with that text, so `git commit -m x --amend` passes it.
+
+## Tests
+
+Only in a clone of the repository, not in a marketplace install: from the repository root, `python3 -I -B -m pytest -p no:cacheprovider tests/` (needs pytest) checks that sample commands are denied, passed or put to you as a question.

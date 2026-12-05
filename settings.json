@@ -17,7 +17,23 @@
       "Bash(git rebase *)",
       "Bash(git reset *)",
       "Bash(git tag *)",
-      "Bash(git commit -a*)"
+      "Bash(git commit -a*)",
+      "Bash(git pull*)",
+      "Bash(git clean *)",
+      "Bash(git checkout *)",
+      "Bash(git cherry-pick *)",
+      "Bash(git revert *)",
+      "Bash(git branch -D *)",
+      "Bash(git branch -d *)",
+      "Bash(git stash drop*)",
+      "Bash(git stash clear*)",
+      "Bash(git stash pop*)",
+      "Bash(git update-ref *)",
+      "Bash(git filter-branch *)",
+      "Bash(git gc*)",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr create*)",
+      "Bash(gh repo delete *)"
     ]
   },
   "hooks": {
