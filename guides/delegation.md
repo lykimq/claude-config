@@ -58,6 +58,6 @@ Several edit runs at once only on tasks that touch different files (see "Paralle
 ## Lessons from trials
 
 - Review only a tree that nothing else is writing to. A review of a snapshot taken while another session was still writing reported a missing function that the other session added seven minutes later.
-- On a 22-line parser task, a light tier doubled a backslash that the source has once, while the standard tiers got it right. Use light only where the check is exact.
+- On a 22-line parser task, `codex light` doubled a backslash that the source has once; `agy light`, `codex standard` and `vibe` got it right. Use light only where the check is exact.
 - Headless `agy` stops with no output when a shell command is denied; the script allows read-only commands and tells it to use file tools.
 - `vibe` can fail with a server error (HTTP 520 from mistral.ai); rerun once, then use another tool.

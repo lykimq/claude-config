@@ -16,8 +16,8 @@ from pathlib import Path
 CODE_SUFFIXES = {".py", ".ts", ".tsx", ".rs", ".ml", ".mli", ".sh"}
 # Common computer-science venues; add the ones of your field.
 VENUES = (
-    "NeurIPS|ICML|ICLR|ACL|EMNLP|CVPR|AAAI|IJCAI|KDD|SIGMOD|VLDB|OSDI|SOSP|"
-    "PLDI|POPL|ICSE|FSE|CAV|LICS|JACM"
+    "NeurIPS|ICML|ICLR|EMNLP|CVPR|AAAI|IJCAI|KDD|SIGMOD|VLDB|OSDI|SOSP|"
+    "PLDI|POPL|ICSE|CAV|LICS|JACM"
 )
 CITATION = re.compile(
     rf"\b(?:{VENUES})\s?'?\d{{2,4}}[a-z]?\b"

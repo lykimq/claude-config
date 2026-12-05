@@ -28,7 +28,7 @@ When you write:
 - Keep it short: cut a passage that another doc owns and link to it once. Never cut a number, condition or link.
 - A caption or sentence about a figure or animation describes only what its generating script and stored data show. Open the image or the table before you write it.
 - When rewriting, keep every fact, condition, table, link, path and diagram unless the user asked to remove it. Never restore text the user removed; check `git log -p` for the doc first.
-- Shortening and plainer wording are where meaning gets lost. Before you edit a passage, list from the old text its numbers with their conditions, its quantifiers ("all", "every", "none", "most", "often", "only", "at least") and its scope phrases (dataset, version, settings, size range, cutoff). After editing, compare the list with the new text: each item is kept, or its removal is deliberate and goes in your report.
+- Shortening and plainer wording are where meaning gets lost. Before you edit a passage, list from the old text its numbers with their conditions, its quantifiers ("all", "every", "none", "most", "often", "only", "at least") and its scope phrases (dataset, version, settings, layout, size range, cutoff, sample size). After editing, compare the list with the new text: each item is kept, or its removal is deliberate and goes in your report.
 - Draw a Mermaid diagram only for structure or flow, and only to the conventions in `docs-style.md`. All diagrams in a doc look the same: same direction rule, node id form and label style.
 - Don't edit a generated doc; name its generator instead. Follow the project's rule on when a translated copy is updated, and list the copies that now differ from the English.
 - Never run git commit, push or anything that writes history.

@@ -33,7 +33,7 @@ To take only part of the setup, copy single files instead: for example `cp agent
 - Claude Code, `git`, `python3`.
 - `jq` and `notify-send` for the notification hooks (Linux). On another OS, change or remove those two hooks.
 - `markitdown` for the `markitdown` skill; `uv` if your projects use it.
-- Optional, for `delegate.sh`: `codex`, `agy` and `vibe`, each signed in. Set the model names in `delegate.sh` to models your accounts offer. Code you delegate is sent to that tool's provider.
+- Optional, for `delegate.sh`: `codex`, `agy` and `vibe`, each signed in and on the `PATH` of non-interactive shells (set it in `~/.profile`, not only `~/.bashrc`); the script stops when the tool is not found. Set the model names in `delegate.sh` to models your accounts offer. Code you delegate is sent to that tool's provider.
 
 ## After installing
 

@@ -2,7 +2,7 @@
 
 The main session writes code and docs. Agents research, check and review, and report back without editing; the one exception is `doc-writer`, which edits docs only. They receive the CLAUDE.md files but not my memory.
 
-- `doc-writer` (Opus, medium): when asked to write or rewrite a technical or results doc. Opus because the costly doc mistakes are wrong or dropped conditions on numbers in results text. The main session then runs `doc-reviewer` on its output and fixes what it finds, and last runs `verifier` if the doc states results or numbers, scoped to the changed sections, so it checks the final text.
+- `doc-writer` (Opus, medium): when asked to write or rewrite a technical or results doc. Opus because wrong or dropped conditions on numbers were the most common doc mistakes in past results docs. The main session then runs `doc-reviewer` on its output and fixes what it finds, and last runs `verifier` if the doc states results or numbers, scoped to the changed sections, so it checks the final text.
 - `researcher` (Opus, medium): before designing an experiment, comparing with the literature, or checking a citation.
 - `verifier` (Opus, high): last step on any doc with results, after `doc-reviewer`, before hand-off.
 - `doc-reviewer` (Sonnet, medium): before docs are handed over; writing rules, translation parity, cold-read questions.
