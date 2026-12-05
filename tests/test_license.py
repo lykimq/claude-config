@@ -1,11 +1,18 @@
-"""Each plugin ships the repository's LICENSE, because a marketplace install copies only the plugin folder."""
+"""Each plugin keeps a copy of the root LICENSE, because a marketplace install copies only the plugin folder."""
 
+import json
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
-PLUGINS = sorted(p.parent for p in REPO.glob("plugins/*/.claude-plugin"))
+MARKETPLACE = cast(
+    dict[str, list[dict[str, str]]],
+    json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text()),
+)
+PLUGINS = [REPO / p["source"] for p in MARKETPLACE["plugins"]]
+assert PLUGINS, "marketplace.json lists no plugins"
 
 
 @pytest.mark.parametrize("plugin", PLUGINS, ids=[p.name for p in PLUGINS])

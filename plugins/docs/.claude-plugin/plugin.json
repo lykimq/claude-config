@@ -1,6 +1,6 @@
 {
   "name": "docs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "SEE LICENSE IN LICENSE",
   "description": "A doc writer, a doc reviewer and a verifier that checks numbers and claims against the data, plus one Markdown style guide with rules for results docs and a list of signs of AI-written text.",
   "author": { "name": "lykimq" },
