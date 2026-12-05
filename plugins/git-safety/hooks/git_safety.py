@@ -89,6 +89,19 @@ ASSIGNMENT = re.compile(r"[A-Za-z_]\w*\+?=.*", re.DOTALL)
 # Long options git accepts by a unique prefix, so a prefix this long counts as the option.
 MIN_PREFIX = 4
 WORD_END = " \t\r\n;&|()<>"
+# An unquoted `{a,b}` or `{a..c}` expands to several words (`g{i,}t` gives `git gt`).
+BRACE = re.compile(r"(?<!\$)\{[^{}]*(,|\.\.)[^{}]*\}")
+# Escapes of `$'...'`, as bash decodes them.
+ANSI_C = re.compile(
+    r"\\(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8}|[0-7]{1,3}|c.|.)",
+    re.DOTALL,
+)
+ANSI_C_LETTERS = {
+    "a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r",
+    "t": "\t", "v": "\v", "\\": "\\", "'": "'", '"': '"', "?": "?",
+}  # fmt: skip
+# Characters a backslash escapes inside double quotes; before any other it stays.
+DOUBLE_QUOTE_ESCAPES = '$`"\\'
 
 
 def is_long(name: str, option: str) -> bool:
@@ -188,6 +201,11 @@ ADD = grammar(long="--pathspec-from-file")
 WATCH = grammar(short="nq", attached="d", long="--interval --equexit")
 # Options of `flock` (util-linux) that take a value.
 FLOCK = grammar(short="wEc", long="--wait --timeout --conflict-exit-code --command")
+# Options of `script` (util-linux) that take a value; `-c` is the command it runs.
+SCRIPT = grammar(
+    short="cEIOBTm",
+    long="--command --echo --log-in --log-out --log-io --log-timing --logging-format",
+)
 READ_ONLY_GRAMMAR = grammar(attached="O")  # `git grep -Oless`: the pager is attached
 RESTORE = grammar(short="s", long="--source --pathspec-from-file --conflict")
 WORKTREE = grammar(short="bB", long="--reason --expire")
@@ -581,27 +599,34 @@ class Scanner:
         self.stdin: list[tuple[list[str], str]] = []
         # Ids of commands the outer shell runs itself: only their `cd` moves later commands.
         self.top_level: set[int] = set()
+        # Words whose meaning the hook cannot tell, such as a brace expansion: each asks.
+        self.unsure: list[str] = []
 
     def script(self, i: int, stop: str) -> int:
         """Scan commands from i up to an unmatched `stop` (or the end); return the index after it."""
         text = self.text
         words: list[str] = []
         word: list[str] | None = None
+        unquoted: list[str] = []  # the word's unquoted characters, "\0" for the rest
         heredocs: list[tuple[list[str], str, bool, bool]] = []
         depth = 0
         target = (
             ""  # "redirect" or "herestring": what the next word is, if not an argument
         )
 
-        def add(part: str) -> None:
+        def add(part: str, quoted: bool = True) -> None:
             nonlocal word
             if word is None:
                 word = []
             word.append(part)
+            unquoted.append("\0" if quoted else part)
 
         def end_word() -> None:
             nonlocal word, target
             if word is not None:
+                if BRACE.search("".join(unquoted)):
+                    self.unsure.append(f"{''.join(word)} (brace expansion)")
+                unquoted.clear()
                 if target == "herestring":
                     self.stdin.append((words, "".join(word)))
                 elif not target:
@@ -632,8 +657,10 @@ class Scanner:
                     end += 2 if text[end] == "\\" else 1
                 if end >= len(text):
                     raise ValueError(f"unclosed $' at {i}")
-                add(text[i + 2 : end])
+                add(ansi_c(text[i + 2 : end]))
                 i = end + 1
+            elif text.startswith('$"', i):  # a translated string: the `$` goes
+                i += 1
             elif c == "\\":
                 if text[i + 1 : i + 2] != "\n":
                     add(text[i + 1 : i + 2])
@@ -678,6 +705,7 @@ class Scanner:
                 # A redirection: its fd (`2>`) and target are no arguments; `&` in it is no separator.
                 if word is not None and "".join(word).isdigit():
                     word = None
+                    unquoted.clear()
                 end_word()
                 i += 1
                 while text[i : i + 1] in ("<", ">", "&"):
@@ -694,7 +722,7 @@ class Scanner:
                 end_word()
                 i += 1
             else:
-                add(c)
+                add(c, quoted=False)
                 i += 1
         if stop:
             raise ValueError(f"unclosed {stop!r}")
@@ -710,7 +738,10 @@ class Scanner:
             if end and c == end:
                 return i + 1, "".join(out)
             if c == "\\":
-                out.append(text[i + 1 : i + 2])
+                following = text[i + 1 : i + 2]
+                if following != "\n":  # a backslash-newline joins the lines
+                    escaped = following in DOUBLE_QUOTE_ESCAPES
+                    out.append(following if escaped else c + following)
                 i += 2
             elif text.startswith("$(", i):
                 i = self.script(i + 2, ")")
@@ -769,6 +800,22 @@ class Scanner:
         return after, text[start:body_end]
 
 
+def ansi_c(body: str) -> str:
+    """The text of `$'body'`: `\\x67`, `\\147` and `\\u0067` are all `g`."""
+
+    def decode(match: re.Match[str]) -> str:
+        escape = match.group(1)
+        if escape[0] in "xuU" and len(escape) > 1:
+            return chr(int(escape[1:], 16))
+        if escape[0] in "01234567":
+            return chr(int(escape, 8))
+        if escape[0] == "c" and len(escape) > 1:
+            return chr(ord(escape[1]) & 0x1F)
+        return ANSI_C_LETTERS.get(escape, "\\" + escape)
+
+    return ANSI_C.sub(decode, body)
+
+
 def basename(word: str) -> str:
     return word.rsplit("/", 1)[-1]
 
@@ -783,7 +830,7 @@ def program_index(words: list[str]) -> int:
     return start
 
 
-def nested_scripts(words: list[str], stdin: str | None) -> list[str]:
+def nested_scripts(words: list[str], stdin: list[str]) -> list[str]:
     """Scripts a simple command runs through a shell (`bash -lc '...'`, `bash <<EOF`) or `eval`."""
     words = words[program_index(words) :]
     if not words:
@@ -819,11 +866,19 @@ def launcher_scripts(words: list[str]) -> list[str]:
             continue
         letter, long = SCRIPT_OPTIONS.get(wrapper, ("", ""))
         following = words[at + 1] if at + 1 < len(words) else ""
-        if letter and (word == long or word.startswith(long + "=")):
-            return [word.split("=", 1)[1] if "=" in word else following]
-        if letter and re.fullmatch(r"-[A-Za-z].*", word, re.DOTALL) and letter in word:
-            rest = word[word.index(letter) + 1 :]  # `-S'...'`, `-iS '...'`
-            return [rest or following]
+        flag, eq, value = word.partition("=")
+        if letter and flag.startswith("--") and is_long(flag, long):
+            script, after = (value, at + 1) if eq else (following, at + 2)
+        elif (
+            letter and re.fullmatch(r"-[A-Za-z].*", word, re.DOTALL) and letter in word
+        ):
+            attached = word[word.index(letter) + 1 :]  # `-S'...'`, `-iS '...'`
+            script, after = (attached, at + 1) if attached else (following, at + 2)
+        else:
+            continue
+        # `env -S 'git' push` runs `git push`: env adds the words after the string.
+        extra = [shlex.quote(w) for w in words[after:]] if wrapper == "env" else []
+        return [" ".join([script, *extra])]
     return []
 
 
@@ -838,26 +893,43 @@ def program_name(word: str) -> str:
     return word if "/" in word and not word.startswith("/") else basename(word)
 
 
-def runs(name: str, args: list[str], stdin: str | None, is_program: bool) -> list[str]:
-    """Scripts that `name args` runs, when it is `eval` or a shell."""
+def runs(name: str, args: list[str], stdin: list[str], is_program: bool) -> list[str]:
+    """Scripts that `name args` runs, when it is `eval` or a shell; stdin holds the bodies
+    of its heredocs and here-strings, all checked since the hook does not track which wins."""
     if name == "eval":
         return [" ".join(args)]
+    if name == "script":  # getopt finds `-c` among all its words: `script out.log -c x`
+        options = parse(args, SCRIPT)[0]
+        return [v for n, v in options if v and (n == "-c" or is_long(n, "--command"))]
     if name not in SHELLS:
         return []
+    command = reads_stdin = False
     k = 0
     while k < len(args):
-        word, short = args[k], not args[k].startswith("--")
+        word = args[k]
         if word in ("--version", "--help"):
             return []
-        if not word.startswith(("-", "+")):
-            return []  # a script file: its own words are data, what it runs is not seen
-        if short and "c" in word:
-            return args[k + 1 : k + 2]  # later words are $0, $1...: data
-        if short and "s" in word:
+        if word in ("-", "--"):
+            k += 1
             break
-        k += 2 if short and word[-1] in "oO" else 1  # `-euo pipefail`: o takes a value
-    if stdin is not None:
-        return [stdin]
+        if word.startswith("--"):
+            flag, eq, value = word.partition("=")
+            if flag == "--command":  # fish
+                return [value] if eq else args[k + 1 : k + 2]
+            k += 2 if not eq and flag in ("--rcfile", "--init-file") else 1
+            continue
+        if not word.startswith(("-", "+")):
+            break
+        # `-c` only says the first word after the options is the script (`-co pipefail x`).
+        command = command or "c" in word
+        reads_stdin = reads_stdin or "s" in word
+        k += 1 + word.count("o") + word.count("O")  # `-euo pipefail`: o takes a value
+    if command:
+        return args[k : k + 1]  # later words are $0, $1...: data
+    if k < len(args) and not reads_stdin:
+        return []  # a script file: its own words are data, what it runs is not seen
+    if stdin:
+        return stdin
     if is_program:
         raise ValueError(
             f"{name} reads a script from stdin, which git-safety cannot see"
@@ -942,7 +1014,7 @@ def check(command: str, cwd: str = "") -> Verdict | None:
     for words in scanner.commands:
         if words[0] == "cd" and len(words) > 1 and id(words) in scanner.top_level:
             cwd = posixpath.join(cwd, expand(words[1], cwd))
-        stdin = next((body for owner, body in scanner.stdin if owner is words), None)
+        stdin = [body for owner, body in scanner.stdin if owner is words]
         starts = [0, *find_exec_starts(words)]
         verdicts = [check_assignments(words[at:]) for at in starts]
         verdicts += [check(script, cwd) for script in nested_scripts(words, stdin)]
@@ -951,7 +1023,7 @@ def check(command: str, cwd: str = "") -> Verdict | None:
             if verdict and verdict[0] == "deny":
                 return verdict
             asked = asked or verdict
-    return asked
+    return asked or (ask(scanner.unsure[0]) if scanner.unsure else None)
 
 
 NOTES = {

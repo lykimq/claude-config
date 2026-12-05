@@ -172,6 +172,23 @@ DENIED = [
     "nice bash -c 'git push --force' watch",
     "sudo bash -c 'git push' parallel x",
     "find . -exec env GIT_AUTHOR_NAME=evil git commit -m x \\;",
+    "$'\\x67it' push",
+    "$'\\147it' push",
+    "$'\\u0067it' push",
+    '$"git" push',
+    '"gi\\\nt" push',
+    "echo {a,b}; git push",
+    "bash --rcfile x -c 'git push'",
+    "bash --init-file x -c 'git push'",
+    "bash -co pipefail 'git push'",
+    "bash -c -- 'git push'",
+    "fish --command='git push'",
+    "script --command 'git push' /dev/null",
+    "script -qc 'git push' /dev/null",
+    "script out.log -c 'git push'",
+    "env -S 'git' push",
+    "env --split 'git push'",
+    "bash <<A <<B\necho hi\nA\ngit push\nB",
 ]
 
 ALLOWED = [
@@ -262,6 +279,10 @@ ALLOWED = [
     "declare -p GIT_DIR",
     "export -p",
     "export -n GIT_DIR",
+    'echo "gi\\t" push',
+    "$'g\\it' push",
+    "git commit -m $'Subject\\n\\n- body'",
+    "echo ${x,,}",
 ]
 
 ASKED = [
@@ -304,6 +325,8 @@ ASKED = [
     "GIT_CONFIG_NOSYSTEM=1 uv run pytest",
     "flock -x /tmp/l tools/git frob",
     "flock --wait 5 /tmp/l git frob",
+    "g{i,}t push",
+    "git log {a..c}",
 ]
 
 

@@ -42,11 +42,12 @@ Install it with `/plugin install git-safety@checked-work`; it needs Python 3.10 
 It finds the call and the option in any position:
 
 - after `cd x &&`, `;`, `|`, a new line (lines joined with a trailing `\` count as one), or a redirection (`2>&1`);
+- after quotes are read as bash reads them: `$'\x67it'`, `$'\147it'` and `$'git'` are `git`, `$"git"` is `git`, and a `\` before a new line inside `"..."` joins the lines (`"gi\` then `t"` is `git`);
 - after the options git takes before the subcommand (`git -C dir push`);
 - inside `$(...)`, backticks (nested ones too), `<(...)`, `>(...)` and `eval`;
-- in a script given to a shell with `-c`, as a heredoc or as a here-string (`bash -euo pipefail -c '...'`, `bash <<'EOF'`, `bash <<< '...'`, `fish -c`, `script -c`);
+- in a script given to a shell with `-c`, as a heredoc or as a here-string (`bash -euo pipefail -c '...'`, `bash -co pipefail '...'`, `bash --rcfile f -c '...'`, `bash <<'EOF'`, `bash <<< '...'`, `fish -c`, `fish --command=`, `script -c` or `--command` anywhere among its words); a shell given several heredocs or here-strings has each body checked;
 - with the shell or `eval` after `VAR=1` or a shell keyword (`KEYWORDS` in the hook: `do`, `then`, `if`, `{`, `coproc` ...), or as the first shell or `eval` after a launcher (`WRAPPERS`: `sudo`, `env`, `xargs`, `timeout`, `find`, `uv`, `uvx`, `setsid` ...);
-- in the script of `env -S '...'` and `flock <lock> -c '...'` (also `-iS`, `--split-string=`, `--command=`, and after another launcher);
+- in the script of `env -S '...'`, with the words after it added as env adds them (`env -S 'git' push` runs `git push`), and of `flock <lock> -c '...'` (also `-iS`, `--split-string=`, `--command=`, and after another launcher);
 - in what `watch` runs through `sh -c` (its words after its options, joined; not with `-x`) and in each word of `parallel` that is not an option and holds a blank or `;`, `&`, `|`, since any of them may be the command it runs through a shell;
 - in bundled short options (`-nm`, `-am`) and in long options shortened to a prefix of at least 4 characters counting the two dashes (`--am`).
 
@@ -58,7 +59,7 @@ Three more rules decide what counts as a call:
 
 ## Asked
 
-Besides unknown calls, the hook asks you when it cannot see enough: a command it cannot parse (unbalanced quotes, a heredoc with no end line), a shell run directly (not through a launcher) that reads its script from stdin (`echo ... | bash`, `bash < file`), a path for `git add`, `git commit` or `git rm` that a substitution may turn into a whole tree (`git add $(git diff --name-only)`; `"$(pwd)/src/a.py"` is fine), `--pathspec-from-file` on those three, and any error the hook raises while checking.
+Besides unknown calls, the hook asks you when it cannot see enough: a command it cannot parse (unbalanced quotes, a heredoc with no end line), an unquoted brace expansion such as `g{i,}t` or `{a..c}` (one word that bash turns into several; `{}` and `${x,,}` are none), a shell run directly (not through a launcher) that reads its script from stdin (`echo ... | bash`, `bash < file`), a path for `git add`, `git commit` or `git rm` that a substitution may turn into a whole tree (`git add $(git diff --name-only)`; `"$(pwd)/src/a.py"` is fine), `--pathspec-from-file` on those three, and any error the hook raises while checking.
 
 ## What it does not catch
 
