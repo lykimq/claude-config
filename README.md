@@ -33,7 +33,8 @@ To take only part of the setup, copy single files instead: for example `cp agent
 - Claude Code, `git`, `python3`.
 - `jq` and `notify-send` for the notification hooks (Linux). On another OS, change or remove those two hooks.
 - `markitdown` for the `markitdown` skill; `uv` if your projects use it.
-- Optional, for `delegate.sh`: `codex`, `agy` and `vibe`, each signed in and on the `PATH` of non-interactive shells (set it in `~/.profile`, not only `~/.bashrc`); the script stops when the tool is not found. Set the model names in `delegate.sh` to models your accounts offer. Code you delegate is sent to that tool's provider.
+- Optional, for `delegate.sh`: `codex`, `agy` and `vibe`, each signed in and on the `PATH` of non-interactive shells (set it in `~/.profile`, not only `~/.bashrc`); the script stops when the tool is not found. Set the model names in `delegate.sh` to models your accounts offer. 
+- A delegation run sends HEAD, your uncommitted changes and every untracked file that git does not ignore to that tool's provider, so a secrets file missing from `.gitignore` is sent too. To agree once for all runs, `touch ~/.claude/delegation-consent`; without it `delegate.sh` exits with code 3 and Claude asks you before each run.
 
 ## After installing
 

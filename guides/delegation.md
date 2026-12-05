@@ -5,7 +5,7 @@ Claude Code stays the lead: it splits the work, writes each brief, checks every 
 - **edit**: they do well-specified work in a scratch worktree; Claude reviews the diff and copies the accepted parts back.
 - **review**: they read and answer, without editing: critique of a plan, code review, debugging hypotheses, security findings, test ideas, lookups. A second model sees mistakes Claude's own reading shares with its earlier reasoning.
 
-This guide applies only after the user has agreed that code from their projects may be sent to Google, OpenAI and Mistral for this; without that consent, ask before each delegation. With it, Claude decides on its own which work goes to which tool and model, without asking first. Claude reports afterwards which tool did what and what it rejected. It asks the user first only when:
+A run sends HEAD, the uncommitted diff and every untracked file that git does not ignore to the tool's provider (Google, OpenAI or Mistral), so a secrets file missing from `.gitignore` is sent too. The user agrees to this for all runs by creating `~/.claude/delegation-consent`; Claude never creates it. Without the file, `delegate.sh` exits with code 3: Claude asks before each delegation, and after a yes for that run sets `DELEGATE_ONCE=yes` for that one call. With the file, Claude decides on its own which work goes to which tool and model, without asking first. Claude reports afterwards which tool did what and what it rejected. It asks the user first only when:
 
 - the task would send data that is not code or docs of the project (personal files, secrets, `.env`, downloaded data with an unclear licence);
 - the task would let an outside tool decide something the main session keeps (below);
@@ -47,11 +47,14 @@ Hand out edit work when the brief can name the files, the pattern and the condit
 ## How
 
 1. Write the brief to a file in the scratchpad: goal, files to read, files it may edit (edit) or the question (review), the pattern to copy (file:line), the condition for done, and the answer's shape and size ("at most 5 findings, each with file:line, the defect and the input that triggers it; end with the files you read"). The script adds the lines about `.delegate/changes.diff`, file tools and git.
-2. Run in the background: `~/.claude/scripts/delegate.sh <edit|review> <agy|codex|vibe> <repo> <brief-file> [light|standard|heavy] [minutes]`. It copies the current tree (HEAD plus uncommitted and untracked files) into a worktree under `~/.cache/claude-delegate/`, writes the work in progress to `.delegate/changes.diff` there, runs the tool (edits auto-approved in edit mode, read-only in review mode, shell commands denied), and prints the model, worktree, log and diff stat. Two tools on the same question run as two background calls.
-3. Read the result: for edit, the whole `git -C <worktree> diff`, not the tool's summary, then the project checks inside the worktree; for review, the tail of the log. Reject edits outside the allowed files.
-4. Accept: copy accepted edits into the real tree with Edit or Write and run `/verify-change`; never `git apply` or merge from the worktree. For findings, verify each in the real tree first.
-5. Remove the worktrees and logs this session made under `~/.cache/claude-delegate/` once their result is used (`git -C <repo> worktree remove --force <worktree>`).
-6. Report which tool and tier did what, what was accepted and what was rejected, with the reason.
+2. Run in the background: `~/.claude/scripts/delegate.sh <edit|review> <agy|codex|vibe> <repo> <brief-file> [light|standard|heavy] [minutes]`. It copies the current tree (HEAD plus uncommitted and untracked files) into a worktree under `~/.cache/claude-delegate/`, writes the work in progress to `.delegate/changes.diff` there, runs the tool (edits auto-approved in edit mode, read-only in review mode, shell commands denied), and prints the model, worktree, log and the path of `<worktree>.diff`. It runs no git command in the worktree after the tool, because the tool could have planted git config there, and it kills the tool's session when the tool ends; a process the tool starts in a session of its own can still outlive the run. Two tools on the same question run as two background calls.
+3. Read the result: for edit, the whole `<worktree>.diff`, not the tool's summary (its paths start with the absolute paths of `<worktree>.orig` and `<worktree>`); for review, the tail of the log. Reject edits outside the allowed files. Exit codes:
+   - 1: the tool failed; read the log. 5: a step of the script failed; read its error line. 129, 130, 143: the run was stopped.
+   - 4: a git link, hook or config file changed during the run. Run no git command in the worktree or the repository, leave the worktree in place, and tell the user: they inspect the files the script names and restore them.
+4. Checks: the tool can write any file in the worktree, so a check run there runs its code. Run the project checks only in the real tree, after copying the accepted edits.
+5. Accept: copy accepted edits into the real tree with Edit or Write and run `/verify-change`; never `git apply` or merge from the worktree. For findings, verify each in the real tree first.
+6. Once the result is used, and never after exit code 4, remove what this session made: `rm -rf <worktree> <worktree>.orig <worktree>.diff <worktree>.log`, then `git -C <repo> worktree prune`.
+7. Report which tool and tier did what, what was accepted and what was rejected, with the reason.
 
 Several edit runs at once only on tasks that touch different files (see "Parallel work" in `agents.md`).
 
