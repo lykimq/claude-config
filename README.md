@@ -11,8 +11,9 @@ A Claude Code setup for careful, checked work: global working rules, review agen
 | `guides/` | Read on demand: which agent to use (`agents.md`), handing work to other AI CLIs (`delegation.md`), verification tools, audit report format, signs of AI writing. |
 | `agents/` | 14 subagents. All are read-only reviewers except `doc-writer`, which edits docs: code, design, security, perf, test and docs auditors, `invariant-finder`, `verifier`, `doc-reviewer`, `researcher`, `statistician`, `codebase-guide`, `commit-planner`. |
 | `skills/` | `/verify-change` (checks before hand-off), `/audit` (whole-repo audit), `/harden` (stronger tests), `/speedup`, `/shrink`, `/config-audit`, `/grill-me`, `markitdown`. |
-| `hooks/` | Edit/Write hooks that flag paper citations and long comments in code; a Stop hook that reminds you to run `/verify-change`. |
-| `settings.json` | Allows `git add` and `git commit`; denies push, merge, rebase, reset, tag, `--amend`, `--no-verify`, `add -A`. Desktop notifications through `notify-send`. |
+| `hooks/` | `git_safety.py`, a Bash and Monitor hook that denies git calls rewriting or publishing history (see [What git-safety enforces](#what-git-safety-enforces)); Edit/Write hooks that flag paper citations and long comments in code; a Stop hook that reminds you to run `/verify-change`. |
+| `settings.json` | Allows `git add` and `git commit`; denies push, merge, rebase, reset, tag, `commit --amend`, `--no-verify`, `-n`, `--author`, `-a`, `add -A`, `add --all` and `add .` as a second layer behind `git_safety.py`. Desktop notifications through `notify-send`. |
+| `tests/` | `python3 -I -B -m pytest -p no:cacheprovider tests/` (needs pytest) checks that sample commands are denied, allowed or put to you as a question by the git-safety hook. `install.sh` does not copy it. |
 | `scripts/delegate.sh` | Runs `agy`, `codex` or `vibe` on a brief in a copy of the repo, in edit or review mode. See `guides/delegation.md`. |
 | `scripts/daily-config-audit.sh`, `systemd/` | Optional daily run that audits `~/.claude` and the projects listed in `~/.claude/audit-projects.txt`, keeps a backup and writes a report and a diff to `~/.claude/audits/<date>/`. |
 
@@ -40,6 +41,32 @@ To take only part of the setup, copy single files instead: for example `cp agent
 
 - Fill `~/.claude/audit-projects.txt` with the projects the daily audit should read.
 - Each project keeps its own facts, commands and checks in its own `CLAUDE.md`; the global rules point to them ("the project checks").
+
+## What git-safety enforces
+
+The git-safety hook, `hooks/git_safety.py`, runs before every Bash and Monitor command and denies it when any git call in it is one of:
+
+- `git push`, `merge`, `rebase`, `reset` or `tag`, with any options;
+- `git commit` with `--amend`, `--no-verify` or `-n`, `--author`, `--all` or `-a`;
+- `git add` with `-A`, `--all`, `--no-ignore-removal`, `-u` or `--update`;
+- `git add` or `git commit` with a path that covers a whole tree once normalised (`.`, `./`, `*`, `./*`, `/`, `..`, `../..`, `src/..`, `../repo` from inside `repo`), a path to the directory git runs in or a folder above it (absolute, or starting with `~`, `$HOME` or `$PWD`; the directory is the session's, changed by `cd dir &&` and `git -C dir`), or a path starting with `:` (`:/`, `:!x`).
+
+`git stage` counts as `git add`.
+
+It finds the call and the option in any position:
+
+- after `cd x &&`, `;`, `|`, a new line (lines joined with a trailing `\` count as one), or a redirection (`2>&1`);
+- after the options git takes before the subcommand (`git -C dir push`);
+- inside `$(...)`, backticks (nested ones too), `<(...)`, `>(...)` and `eval`;
+- in a script given to a shell with `-c`, as a heredoc or as a here-string (`bash -euo pipefail -c '...'`, `bash <<'EOF'`, `bash <<< '...'`, `fish -c`, `script -c`);
+- with the shell or `eval` after `VAR=1` or a shell keyword (`KEYWORDS` in the hook: `do`, `then`, `if`, `{` ...), or as the first shell or `eval` after a launcher (`WRAPPERS`: `sudo`, `env`, `xargs`, `timeout`, `find`, `uv`, `uvx` ...);
+- in bundled short options (`-nm`, `-am`) and in long options shortened to a prefix of at least 4 characters counting the two dashes (`--am`).
+
+Any other heredoc body (the lines between `<<EOF` and `EOF`) is not read as commands, so a commit message may name these commands; with an unquoted `<<EOF` its `$(...)` and backticks are still checked, since the shell runs them. The hook reads words, not what git will do, so `echo git push` is denied too.
+
+The hook asks you, instead of denying, when it cannot see enough: a command it cannot parse (unbalanced quotes, a heredoc with no end line), a shell run directly (not through a launcher) that reads its script from stdin (`echo ... | bash`, `bash < file`), a path for `git add` or `git commit` that a substitution may turn into a whole tree (`git add $(git diff --name-only)`; `"$(pwd)/src/a.py"` is fine), and any error the hook raises while checking. A hook that times out (20 s) or cannot start lets the command run.
+
+What it does not catch: git aliases, scripts that call git (including `bash script.sh`), commands built from variables (`g=git; $g push`), git subcommands not listed above (`pull`, `branch -f`, `update-ref`), and identity changes through `-c user.*` or `GIT_AUTHOR_*`. Those are left to the rules in `CLAUDE.md`. The deny rules in `settings.json` stay as a second layer; a rule such as `Bash(git commit --amend*)` matches only a command that starts with that text, so `git commit -m x --amend` passes it.
 
 ## Daily audit
 
