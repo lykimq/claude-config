@@ -6,7 +6,8 @@
 # Everything in that copy is sent to the tool's provider, untracked files that
 # git does not ignore included, so the script runs only after the user agreed:
 # for all runs by creating ~/.claude/delegation-consent, or for one run, after
-# which Claude sets DELEGATE_ONCE=yes.
+# the hook in hooks/ask_delegate.py asked and the user said yes, when Claude sets DELEGATE_ONCE=yes.
+# codex and agy can also read files outside the copy; the hook's prompt says so.
 # Exit codes: 1 tool failed, 2 usage, 3 no consent, 4 a git link or config changed,
 # 5 a step of this script failed, 129 130 143 stopped by a signal.
 #
@@ -115,7 +116,7 @@ Uncommitted changes against HEAD (work in progress, already applied to these fil
 Use your file reading and writing tools; shell commands are not available, and git is not available."
 # Headless agy stops with no output when a shell command is denied, so allow
 # read-only ones; the brief above steers it to its file tools for the rest.
-agy_settings='{"permissions":{"allow":["command(ls)","command(cat)","command(head)","command(tail)","command(grep)","command(rg)","command(wc)"]}}'
+agy_settings='{"permissions":{"allow":["command(ls)","command(cat)","command(head)","command(tail)","command(grep)","command(wc)"]}}'
 cd "$wt"
 if [[ $mode == edit ]]; then
   # Edits are auto-approved; shell commands are not, so the tool cannot run

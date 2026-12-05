@@ -99,7 +99,7 @@ Long, checkable work or a second opinion can go to another CLI through `/delegat
 - Claude Code, `git`, `python3`.
 - `jq` and `notify-send` for the notification hooks in the starter's `settings.json` (Linux). On another OS, change or remove those two hooks.
 - Optional, for `delegate`: `codex`, `agy` and `vibe`, each signed in and on the `PATH` of non-interactive shells (set it in `~/.profile`, not only `~/.bashrc`); the script stops when the tool is not found. `plugins/delegate/skills/delegate/delegate.sh` ships example model names; replace each with a model your account offers, in a fork, because an edit to the installed copy is lost at the next plugin update.
-- A delegation run sends HEAD, your uncommitted changes and every untracked file that git does not ignore to that tool's provider (Google, OpenAI or Mistral), so a secrets file missing from `.gitignore` is sent too. To agree once for all runs, `touch ~/.claude/delegation-consent`; without it `delegate.sh` exits with code 3 and Claude asks you before each run.
+- A delegation run sends HEAD, your uncommitted changes and every untracked file that git does not ignore to that tool's provider (Google, OpenAI or Mistral), so a secrets file missing from `.gitignore` is sent too. `codex` and `agy` are not confined to that copy for reading, so they may read other files your account can read. To agree once for all runs, `touch ~/.claude/delegation-consent`; without it a hook in the `delegate` plugin asks you before every command that runs `delegate.sh` (a command that builds the script's name from parts is not caught; the script then exits with code 3 unless `DELEGATE_ONCE=yes` is set).
 
 ## Make it yours
 
