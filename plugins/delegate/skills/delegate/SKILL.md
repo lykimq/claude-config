@@ -1,0 +1,71 @@
+---
+name: delegate
+description: Hands well-specified edits and second-opinion reviews (plan critique, code review, debugging hypotheses, security) to the outside AI CLIs agy, codex or vibe in a scratch copy of the repository, and says how to check and copy back their results. Use before a plan, a debugging session, a security-relevant diff or a long repetitive edit.
+---
+
+# Working with outside AI tools
+
+Claude Code stays the lead: it splits the work, writes each brief, checks every result against the code and the project checks, and makes every real edit and commit itself. Antigravity (`agy`), Codex CLI (`codex`) and Mistral Vibe (`vibe`) work as a team under it, in two ways:
+
+- **edit**: they do well-specified work in a scratch worktree; Claude reviews the diff and copies the accepted parts back.
+- **review**: they read and answer, without editing: critique of a plan, code review, debugging hypotheses, security findings, test ideas, lookups. A second model sees mistakes Claude's own reading shares with its earlier reasoning.
+
+A run sends HEAD, the uncommitted diff and every untracked file that git does not ignore to the tool's provider (Google, OpenAI or Mistral), so a secrets file missing from `.gitignore` is sent too. The user agrees to this for all runs by creating `~/.claude/delegation-consent`; Claude never creates it. Without the file, `delegate.sh` exits with code 3: Claude asks before each delegation, and after a yes for that run sets `DELEGATE_ONCE=yes` for that one call. With the file, Claude decides on its own which work goes to which tool and model, without asking first. Claude reports afterwards which tool did what and what it rejected. It asks the user first only when:
+
+- the task would send data that is not code or docs of the project (personal files, secrets, `.env`, downloaded data with an unclear licence);
+- the task would let an outside tool decide something the main session keeps (below);
+- a tool has failed the same task twice and doing it in the main session would take much longer than planned;
+- a tool reports a limit or charge (quota, plan upgrade, `--max-price`) before the task is done.
+
+## Who does what
+
+| Work | Outside tools | Main session |
+| :--- | :--- | :--- |
+| Plan | review: `codex heavy` and `agy heavy` in parallel, asked for weak points, missing cases and risks of the draft plan | writes the plan, decides which points to take, records them in the plan |
+| Code, repetitive | edit: `agy standard` (many files, boilerplate) or `codex standard` (one module) | brief, review, copy back, `/verify:verify-change` |
+| Code, core logic | review: `codex standard` reads Claude's diff for correctness | writes it |
+| Tests | edit: `codex standard` writes tests after an existing pattern | checks each test fails without the change |
+| Optimise | review: `codex heavy` lists hot spots and ideas | measures before and after; keeps only measured gains |
+| Debug | review, after two failed attempts or when the root cause is unclear: `codex heavy` and `agy heavy` in parallel, given symptom, repro, log and files, asked for ranked hypotheses with a test for each | runs the tests that confirm or reject each hypothesis |
+| Security | review, when a diff touches input parsing, files, network, SQL, permissions or secrets: `codex heavy`, besides `/security-review` | verifies every finding in the code before acting |
+| Docs | edit: first drafts by `agy standard` or `vibe` | `docs:doc-reviewer`, then `docs:verifier` for results docs |
+| Lookups in a repo | review: `vibe` or `agy light` | — |
+| Research outside the repo | not handed out: the tools run without network | `research:researcher` agent |
+
+The main session keeps: design choices, data sources and patches, schema and data contracts, the decision on every finding, commits. A finding from an outside tool is a lead, not a fact: open the cited file and line, and reproduce or reject it before acting or reporting it.
+
+Hand out edit work when the brief can name the files, the pattern and the condition for done, a check tells right from wrong, and the work is long enough that brief plus review costs less than doing it (about 100 or more changed lines, or the same change in 5 or more places). Use review mode freely: it costs a brief and a short answer.
+
+## Models
+
+`delegate.sh` maps a tier to a model. The names below are examples; set them in `delegate.sh` to models your accounts offer, and check each one runs before relying on it.
+
+| Tier | `agy` | `codex` | `vibe` |
+| :--- | :--- | :--- | :--- |
+| light: lookups, mechanical edits | `gemini-4-neon-low` | `gpt-reserve`, effort low | `zai-glm-5-3-flash-vibe-free` |
+| standard: most edits and reviews | `gemini-4-neon-high` | `gpt-reserve`, effort medium | same |
+| heavy: plans, debugging, security | `gemini-4-neon-xhigh` | `gpt-reserve`, effort xhigh | same |
+
+- If a tool offers only one model, use it for light work and as an extra opinion.
+- Change the table only after comparing models on a real task.
+
+## How
+
+1. Write the brief to a file in the scratchpad: goal, files to read, files it may edit (edit) or the question (review), the pattern to copy (file:line), the condition for done, and the answer's shape and size ("at most 5 findings, each with file:line, the defect and the input that triggers it; end with the files you read"). The script adds the lines about `.delegate/changes.diff`, file tools and git.
+2. Run in the background: `bash "${CLAUDE_SKILL_DIR}/delegate.sh" <edit|review> <agy|codex|vibe> <repo> <brief-file> [light|standard|heavy] [minutes]`. It copies the current tree (HEAD plus uncommitted and untracked files) into a worktree under `~/.cache/claude-delegate/`, writes the work in progress to `.delegate/changes.diff` there, runs the tool (edits auto-approved in edit mode, read-only in review mode, shell commands denied), and prints the model, worktree, log and the path of `<worktree>.diff`. It runs no git command in the worktree after the tool, because the tool could have planted git config there, and it kills the tool's session when the tool ends; a process the tool starts in a session of its own can still outlive the run. Two tools on the same question run as two background calls.
+3. Read the result: for edit, the whole `<worktree>.diff`, not the tool's summary (its paths start with the absolute paths of `<worktree>.orig` and `<worktree>`); for review, the tail of the log. Reject edits outside the allowed files. Exit codes:
+   - 1: the tool failed; read the log. 5: a step of the script failed; read its error line. 129, 130, 143: the run was stopped.
+   - 4: a git link, hook or config file changed during the run. Run no git command in the worktree or the repository, leave the worktree in place, and tell the user: they inspect the files the script names and restore them.
+4. Checks: the tool can write any file in the worktree, so a check run there runs its code. Run the project checks only in the real tree, after copying the accepted edits.
+5. Accept: copy accepted edits into the real tree with Edit or Write and run `/verify:verify-change`; never `git apply` or merge from the worktree. For findings, verify each in the real tree first.
+6. Once the result is used, and never after exit code 4, remove what this session made: `rm -rf <worktree> <worktree>.orig <worktree>.diff <worktree>.log`, then `git -C <repo> worktree prune`.
+7. Report which tool and tier did what, what was accepted and what was rejected, with the reason.
+
+Several edit runs at once only on tasks that touch different files (see "Parallel work" in `~/.claude/guides/agents.md` when the starter is installed).
+
+## Lessons from trials
+
+- Review only a tree that nothing else is writing to. A review of a snapshot taken while another session was still writing reported a missing function that the other session added seven minutes later.
+- On a 22-line parser task, `codex light` doubled a backslash that the source has once; `agy light`, `codex standard` and `vibe` got it right. Use light only where the check is exact.
+- Headless `agy` stops with no output when a shell command is denied; the script allows read-only commands and tells it to use file tools.
+- `vibe` can fail with a server error (HTTP 520 from mistral.ai); rerun once, then use another tool.

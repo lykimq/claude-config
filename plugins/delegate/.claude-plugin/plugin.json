@@ -1,0 +1,7 @@
+{
+  "name": "delegate",
+  "version": "0.1.0",
+  "description": "Hands well-specified edits and second-opinion reviews to other AI coding CLIs (agy, codex, vibe) in a scratch copy of the repository; Claude reviews every result and makes the real edits.",
+  "author": { "name": "lykimq" },
+  "keywords": ["delegation", "codex", "review", "worktree"]
+}

@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily audit and update of the Claude setup (~/.claude and project configs)
+
+[Service]
+Type=oneshot
+# install-timer.sh replaces @DIR@ with the folder it copied the scripts to.
+ExecStart=/usr/bin/bash @DIR@/daily-config-audit.sh
+TimeoutStartSec=1h

@@ -1,0 +1,7 @@
+{
+  "name": "git-safety",
+  "version": "0.1.0",
+  "description": "A Bash and Monitor hook that denies git calls rewriting or publishing history (push, merge, rebase, reset, tag, commit --amend or --no-verify, add of a whole tree) wherever they appear in a command.",
+  "author": { "name": "lykimq" },
+  "keywords": ["git", "safety", "hooks"]
+}

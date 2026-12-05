@@ -1,0 +1,7 @@
+{
+  "name": "auditors",
+  "version": "0.1.0",
+  "description": "Read-only auditor agents for code, design, security, performance, tests and docs, an invariant finder, the /auditors:audit skill that runs them in parallel and verifies their findings, and the per-language tool list for speed, size and test strength.",
+  "author": { "name": "lykimq" },
+  "keywords": ["audit", "security", "performance", "testing", "code-quality"]
+}

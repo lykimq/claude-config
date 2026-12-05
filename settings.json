@@ -37,40 +37,6 @@
           {
             "type": "command",
             "command": "notify-send -e -a 'Claude Code' 'Claude is done' 'The turn has ended' 2>/dev/null || true"
-          },
-          {
-            "type": "command",
-            "command": "python3 -I \"$HOME/.claude/hooks/remind_verify_change.py\"",
-            "timeout": 20
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash|Monitor",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 -I \"$HOME/.claude/hooks/git_safety.py\"",
-            "timeout": 20
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 -I \"$HOME/.claude/hooks/check_paper_citations.py\"",
-            "timeout": 20
-          },
-          {
-            "type": "command",
-            "command": "python3 -I \"$HOME/.claude/hooks/check_comment_length.py\"",
-            "timeout": 20
           }
         ]
       }

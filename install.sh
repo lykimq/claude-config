@@ -1,21 +1,11 @@
 #!/usr/bin/env bash
-# Install this Claude Code setup into ~/.claude.
-# Every file that would be replaced is first saved under ~/.claude/backups/claude-config-<time>/,
-# and an existing settings.json is never replaced (the new one is written next to it).
-#
-# Usage: ./install.sh [--timer]
-#   --timer  also install and start the systemd user timer for the daily config audit (Linux).
+# Copy the starter (what plugins cannot carry) into ~/.claude, backing up what it replaces.
+# Usage: ./install.sh   (README, "Install", says what it copies)
 set -euo pipefail
 
 src=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 dst="$HOME/.claude"
-timer=no
-for arg in "$@"; do
-  case $arg in
-    --timer) timer=yes ;;
-    *) echo "unknown option: $arg (use --timer)" >&2; exit 2 ;;
-  esac
-done
+[ $# -eq 0 ] || { echo "error: install.sh takes no arguments, got: $*" >&2; exit 2; }
 
 backup="$dst/backups/claude-config-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$dst"
@@ -28,14 +18,12 @@ install_file() {
   fi
   mkdir -p "$(dirname "$target")"
   cp "$src/$rel" "$target"
-  # Only the scripts this installer ships become executable, not the user's own.
-  case $rel in *.sh) chmod +x "$target" ;; esac
 }
 
 cd "$src"
 while IFS= read -r rel; do
   install_file "${rel#./}"
-done < <(find CLAUDE.md agents skills rules guides hooks scripts -type f)
+done < <(find CLAUDE.md rules guides/agents.md -type f)
 
 if [ -e "$dst/settings.json" ] && ! cmp -s settings.json "$dst/settings.json"; then
   # A settings.json.new left from an earlier run may hold the user's merge work.
@@ -49,20 +37,29 @@ else
   cp settings.json "$dst/settings.json"
 fi
 
-[ -e "$dst/audit-projects.txt" ] || cp audit-projects.example.txt "$dst/audit-projects.txt"
+[ -d "$backup" ] && echo "replaced files were saved in $backup"
+echo "installed the starter into $dst; install the plugins with /plugin (see README)"
 
-if [ $timer = yes ]; then
-  mkdir -p "$HOME/.config/systemd/user"
-  cp systemd/claude-config-audit.service systemd/claude-config-audit.timer "$HOME/.config/systemd/user/"
-  systemctl --user daemon-reload
-  systemctl --user enable --now claude-config-audit.timer
+# Copies from the installer before the plugins would run next to the plugin versions.
+legacy=()
+for rel in agents/{code,design,security,perf,test,docs}-auditor.md agents/{invariant-finder,commit-planner,doc-writer,doc-reviewer,verifier,researcher,statistician,codebase-guide}.md \
+  skills/{verify-change,harden,speedup,shrink,audit,config-audit,grill-me,markitdown} \
+  hooks/{git_safety,remind_verify_change,check_comment_length,check_paper_citations}.py \
+  scripts/{delegate.sh,daily-config-audit.sh,daily-config-audit.prompt.md,extract-user-messages.py} \
+  rules/docs-style.md rules/results.md guides/{delegation,verify-tools,audit-report,ai-writing-signs}.md; do
+  [ -e "$dst/$rel" ] && legacy+=("$dst/$rel")
+done
+grep -q '\.claude/hooks/\(git_safety\|remind_verify_change\|check_comment_length\|check_paper_citations\)\.py' \
+  "$dst/settings.json" 2>/dev/null && legacy+=("hook entries in $dst/settings.json")
+grep -qs '%h/.claude/scripts/' "$HOME/.config/systemd/user/claude-config-audit.service" &&
+  legacy+=("$HOME/.config/systemd/user/claude-config-audit.service")
+if [ ${#legacy[@]} -gt 0 ]; then
+  echo "left by an earlier install.sh; remove them by hand before installing the plugins (README, Upgrading):"
+  printf '  %s\n' "${legacy[@]}"
 fi
 
-[ -d "$backup" ] && echo "replaced files were saved in $backup"
-echo "installed into $dst"
-
 missing=()
-for cmd in claude git python3 jq notify-send uv markitdown codex agy vibe; do
+for cmd in claude git python3 jq notify-send; do
   command -v "$cmd" >/dev/null || missing+=("$cmd")
 done
 if [ ${#missing[@]} -gt 0 ]; then

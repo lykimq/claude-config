@@ -4,7 +4,7 @@ These apply in every repository. A project's own CLAUDE.md adds rules for that p
 
 ## Keeping this file short
 
-- Each CLAUDE.md stays under 50 lines. Detail goes to a path-scoped rule in `rules/` (loads when a matching file is opened) or a guide in `guides/` (read on demand), with one pointer line here. When I give the same instruction twice, add it here as one line (or to the project's CLAUDE.md if it is project-specific), moving older detail out first if the file would pass 50 lines. Memory holds only project facts; a standing preference belongs here. If `systemctl --user is-active claude-config-audit.timer` prints `active` (installed by `install.sh --timer`), the timer runs `~/.claude/scripts/daily-config-audit.sh` at 19:00: it audits and updates this config, project configs and plans, and writes `~/.claude/audits/<date>/` (`report.md`, `changes.diff`, `backup.tar.gz`). Then, in the first session of a day, read the newest `report.md` and tell me what it changed and what it left for me. After a large change, run `/config-audit` by hand. Write each rule so that a command or a file check can verify it, with no emphasis words; a rule with no exceptions becomes a deny rule or a hook, because this file is guidance that Claude may decide does not apply.
+- Each CLAUDE.md stays under 50 lines. Detail goes to a path-scoped rule in `rules/` (loads when a matching file is opened) or a guide in `guides/` (read on demand), with one pointer line here. When I give the same instruction twice, add it here as one line (or to the project's CLAUDE.md if it is project-specific), moving older detail out first if the file would pass 50 lines. Memory holds only project facts; a standing preference belongs here. If `systemctl --user is-active claude-config-audit.timer` prints `active` (installed through `/config-audit:config-audit timer`), the timer runs the daily config audit at 19:00: it audits and updates this config, project configs and plans, and writes `~/.claude/audits/<date>/` (`report.md`, `changes.diff`, `backup.tar.gz`). Then, in the first session of a day, read the newest `report.md` and tell me what it changed and what it left for me. After a large change, run `/config-audit:config-audit` by hand. Write each rule so that a command or a file check can verify it, with no emphasis words; a rule with no exceptions becomes a deny rule or a hook, because this file is guidance that Claude may decide does not apply.
 
 ## Talking to me
 
@@ -37,13 +37,13 @@ Full rules are in `rules/code.md` (all code) and `rules/python.md`, `rust.md`, `
 
 ## Docs, results and papers
 
-Full rules are in `rules/docs-style.md` and `rules/results.md`, which load when a .md file is opened.
+Full rules are in the skill `docs:doc-style` (its `results.md` for results and papers); load it before writing or reviewing a Markdown doc.
 
 - Plain developer tone, numbers first. One doc is the source of each number; a copied number keeps its conditions. Check numbers against the generated tables before handing over a results doc.
-- Quote papers only with numbers they state in text or tables (see `rules/results.md`).
+- Quote papers only with numbers they state in text or tables.
 
 ## Agents
 
-The main session writes code and docs; agents research, check and review without editing (`doc-writer` edits docs only). Which agent to use and when is in `guides/agents.md`; read it before delegating or before hand-off of docs. Before a plan, a debugging session, a security-relevant diff or a long repetitive edit, read `guides/delegation.md`: it says which work goes to `agy`, `codex` or `vibe` (through `scripts/delegate.sh`) for edits or second opinions. If `~/.claude/delegation-consent` exists, pick the work, tool and tier yourself, report it, and ask me only in the cases the guide lists. If it does not exist, ask me before each delegation and never create it.
+The main session writes code and docs; agents research, check and review without editing (`docs:doc-writer` edits docs only). Which agent to use and when is in `guides/agents.md`; read it before delegating or before hand-off of docs. Before a plan, a debugging session, a security-relevant diff or a long repetitive edit, load the skill `/delegate:delegate`: it says which work goes to `agy`, `codex` or `vibe` for edits or second opinions. If `~/.claude/delegation-consent` exists, pick the work, tool and tier yourself, report it, and ask me only in the cases the skill lists. If it does not exist, ask me before each delegation and never create it.
 
-- After code changes run `/verify-change` (checks, `/simplify`, tests, `/code-review`, and perf, security, run and docs checks as the diff needs). After docs run `doc-reviewer` and fix its findings; for a results doc then run `verifier` last, on the final text.
+- After code changes run `/verify:verify-change` (checks, `/simplify`, tests, `/code-review`, and perf, security, run and docs checks as the diff needs). After docs run `docs:doc-reviewer` and fix its findings; for a results doc then run `docs:verifier` last, on the final text.

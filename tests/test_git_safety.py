@@ -1,4 +1,4 @@
-"""Run hooks/git_safety.py as Claude Code does, on commands it must deny, pass or ask about."""
+"""Run the git-safety plugin's hook as Claude Code does, on commands it must deny, pass or ask about."""
 
 import json
 import subprocess
@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-HOOK = Path(__file__).resolve().parent.parent / "hooks" / "git_safety.py"
+REPO = Path(__file__).resolve().parent.parent
+HOOK = REPO / "plugins" / "git-safety" / "hooks" / "git_safety.py"
 
 DENIED = [
     "git commit -m x --amend",

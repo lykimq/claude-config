@@ -1,50 +1,87 @@
 # claude-config
 
-A Claude Code setup for careful, checked work: global working rules, review agents, skills for verification and audits, hooks, and a script that hands well-specified work to other AI coding CLIs in a scratch git worktree.
+A Claude Code setup for careful, checked work. It comes in two parts:
 
-## What is here
+- A plugin marketplace, `checked-work`, with nine small plugins: review agents, skills for verification and audits, hooks (scripts Claude Code runs on its own at set moments, such as before a shell command, after an edit or when Claude stops), and a script that hands well-specified work to other AI coding CLIs in a scratch copy of the repository.
+- A starter you copy with `install.sh`: global working rules, code rules, the agent guide and settings. Plugins cannot carry these.
+
+## Plugins
+
+| Plugin | What it adds |
+| :--- | :--- |
+| `verify` | `/verify:verify-change` (checks before hand-off), `/verify:harden` (stronger tests), `/verify:speedup`, `/verify:shrink`, the `commit-planner` agent, and a Stop hook that reminds Claude to run `/verify:verify-change` after editing code. Its skills call the auditors' agents, so install `auditors` too. |
+| `auditors` | Read-only agents: code, design, security, perf, test and docs auditors, and `invariant-finder`. `/auditors:audit` runs them in parallel and verifies their findings. `/auditors:verify-tools` is the per-language list of profilers, property testers, mutation testers and similar tools. |
+| `docs` | `doc-writer` (edits docs only), `doc-reviewer`, `verifier` (checks numbers and claims against the data), and the `doc-style` skill: one Markdown format, rules for results docs, signs of AI-written prose. |
+| `research` | `researcher`, `statistician`, `codebase-guide`, and an Edit/Write hook that flags paper citations in code comments and docstrings. |
+| `comment-limit` | An Edit/Write hook that blocks Python and Kotlin docstrings and comment blocks over two lines. Separate from the others because a plugin's hooks can only be turned off by disabling the whole plugin. |
+| `grill-me` | `/grill-me:grill-me`: Claude questions you about an idea until you can commit to it. |
+| `delegate` | `/delegate:delegate` and `delegate.sh`: runs `agy` (Antigravity), `codex` (Codex CLI) or `vibe` (Mistral Vibe) on a brief in a copy of the repo, in edit or review mode. |
+| `git-safety` | A Bash and Monitor hook that denies git calls rewriting or publishing history; see [What git-safety enforces](#what-git-safety-enforces). |
+| `config-audit` | `/config-audit:config-audit` checks Claude's own config, with an optional daily systemd run; see [Daily audit](#daily-audit). |
+
+## Starter
 
 | Path | What it does |
 | :--- | :--- |
 | `CLAUDE.md` | Global working rules, loaded in every session: how to report, git limits, editing, code quality. Written in the first person ("me" is you); edit "Talking to me" to taste. |
-| `rules/` | Rules that load when a matching file is opened: `code`, `python`, `rust`, `ocaml`, `kotlin`, `docs-style`, `results`. |
-| `guides/` | Read on demand: which agent to use (`agents.md`), handing work to other AI CLIs (`delegation.md`), verification tools, audit report format, signs of AI writing. |
-| `agents/` | 14 subagents. All are read-only reviewers except `doc-writer`, which edits docs: code, design, security, perf, test and docs auditors, `invariant-finder`, `verifier`, `doc-reviewer`, `researcher`, `statistician`, `codebase-guide`, `commit-planner`. |
-| `skills/` | `/verify-change` (checks before hand-off), `/audit` (whole-repo audit), `/harden` (stronger tests), `/speedup`, `/shrink`, `/config-audit`, `/grill-me`, `markitdown`. |
-| `hooks/` | `git_safety.py`, a Bash and Monitor hook that denies git calls rewriting or publishing history (see [What git-safety enforces](#what-git-safety-enforces)); Edit/Write hooks that flag paper citations and long comments in code; a Stop hook that reminds you to run `/verify-change`. |
-| `settings.json` | Allows `git add` and `git commit`; denies push, merge, rebase, reset, tag, `commit --amend`, `--no-verify`, `-n`, `--author`, `-a`, `add -A`, `add --all` and `add .` as a second layer behind `git_safety.py`. Desktop notifications through `notify-send`. |
-| `tests/` | `python3 -I -B -m pytest -p no:cacheprovider tests/` (needs pytest) checks that sample commands are denied, allowed or put to you as a question by the git-safety hook. `install.sh` does not copy it. |
-| `scripts/delegate.sh` | Runs `agy`, `codex` or `vibe` on a brief in a copy of the repo, in edit or review mode. See `guides/delegation.md`. |
-| `scripts/daily-config-audit.sh`, `systemd/` | Optional daily run that audits `~/.claude` and the projects listed in `~/.claude/audit-projects.txt`, keeps a backup and writes a report and a diff to `~/.claude/audits/<date>/`. |
+| `rules/` | Rules that load when a matching file is opened: `code`, `python`, `rust`, `ocaml`, `kotlin`, and `docs`, which points Markdown work to the `docs:doc-style` skill. |
+| `guides/agents.md` | The session workflow: model choice, which agent or skill to use when, briefing, parallel work and cost. |
+| `settings.json` | Allows `git add` and `git commit`; denies push, merge, rebase, reset, tag, `commit --amend`, `--no-verify`, `-n`, `--author`, `-a`, `add -A`, `add --all` and `add .` as a second layer behind the git-safety hook. Desktop notifications through `notify-send`. |
+| `tests/` | `python3 -I -B -m pytest -p no:cacheprovider tests/` (needs pytest) checks that sample commands are denied, allowed or put to you as a question by the git-safety hook. Not installed anywhere. |
 
 ## Install
+
+The repository is not published yet: `<owner>/<repo>` and `<this repo>` below are placeholders, and these steps work only once it is.
+
+The plugins, in Claude Code:
+
+```text
+/plugin marketplace add <owner>/<repo>
+/plugin install verify@checked-work
+/plugin install auditors@checked-work
+/plugin install git-safety@checked-work
+```
+
+Add the others the same way (`docs`, `research`, `comment-limit`, `grill-me`, `delegate`, `config-audit`). Install `verify` and `auditors` together.
+
+The starter, from a clone:
 
 ```bash
 git clone <this repo> ~/claude-config
 cd ~/claude-config
-./install.sh            # add --timer to enable the daily audit (Linux, systemd)
+./install.sh
 ```
 
-`install.sh` copies the files into `~/.claude`. Before it replaces a file that differs, it saves the old one under `~/.claude/backups/claude-config-<time>/`. It never replaces an existing `settings.json`: it writes `settings.json.new` next to it, for you to merge by hand. At the end it lists the commands it could not find.
+`install.sh` copies `CLAUDE.md`, `rules/`, `guides/agents.md` and `settings.json` into `~/.claude`. Before it replaces a file that differs, it saves the old one under `~/.claude/backups/claude-config-<time>/`. It never replaces an existing `settings.json`: it writes `settings.json.new` next to it, for you to merge by hand. At the end it lists the commands it could not find; off Linux it reports `jq` and `notify-send`, which only the two notification hooks need.
 
-To take only part of the setup, copy single files instead: for example `cp agents/verifier.md ~/.claude/agents/`.
+### Upgrading from the copy-only install
+
+Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the docs rules (`rules/docs-style.md`, `rules/results.md`) and the guides that are now in plugins into `~/.claude`, and wired the hooks in `settings.json`. Next to the plugins, those copies run twice and no longer get updates. `install.sh` lists the ones it finds and removes nothing. Delete them by hand (a backup first is wise), and remove the four hook entries that point at `~/.claude/hooks/` from your `settings.json`. If you had the daily timer, run `systemctl --user disable --now claude-config-audit.timer`, then, after installing `config-audit`, run `/config-audit:config-audit timer`.
+
+## How a session runs
+
+1. The session starts with `CLAUDE.md` loaded. For a task, Claude first says which model suits it. A large task goes to Plan mode (Claude Code's mode in which Claude reads and writes a plan but edits nothing), and Claude edits only after you approve the plan.
+2. Claude edits. The code rules load when it opens a matching file. After each Edit or Write, the `comment-limit` hook blocks long comment blocks and the `research` hook flags paper citations. Before each shell command, `git-safety` denies history-changing git calls.
+3. When the code works, Claude runs `/verify:verify-change`: project checks, `/simplify`, a failing-then-passing test, `/code-review`, then perf, security, a real run or doc checks as the diff needs. If Claude tries to stop after editing code without a finished run, the Stop hook sends it back.
+4. Changed docs go to `docs:doc-reviewer`, and results docs then go to `docs:verifier`.
+5. Claude stages only the task's files, commits once with a plain message, updates the plan file (the file that records the task's status, decisions and next step), and ends with a prompt for the next step that you can paste.
+
+Long, checkable work or a second opinion can go to another CLI through `/delegate:delegate`. The daily `config-audit` run keeps the config itself in shape.
 
 ## Requirements
 
 - Claude Code, `git`, `python3`.
-- `jq` and `notify-send` for the notification hooks (Linux). On another OS, change or remove those two hooks.
-- `markitdown` for the `markitdown` skill; `uv` if your projects use it.
-- Optional, for `delegate.sh`: `codex`, `agy` and `vibe`, each signed in and on the `PATH` of non-interactive shells (set it in `~/.profile`, not only `~/.bashrc`); the script stops when the tool is not found. Set the model names in `delegate.sh` to models your accounts offer. 
-- A delegation run sends HEAD, your uncommitted changes and every untracked file that git does not ignore to that tool's provider, so a secrets file missing from `.gitignore` is sent too. To agree once for all runs, `touch ~/.claude/delegation-consent`; without it `delegate.sh` exits with code 3 and Claude asks you before each run.
+- `jq` and `notify-send` for the notification hooks in the starter's `settings.json` (Linux). On another OS, change or remove those two hooks.
+- Optional, for `delegate`: `codex`, `agy` and `vibe`, each signed in and on the `PATH` of non-interactive shells (set it in `~/.profile`, not only `~/.bashrc`); the script stops when the tool is not found. `plugins/delegate/skills/delegate/delegate.sh` ships example model names; replace each with a model your account offers, in a fork, because an edit to the installed copy is lost at the next plugin update.
+- A delegation run sends HEAD, your uncommitted changes and every untracked file that git does not ignore to that tool's provider (Google, OpenAI or Mistral), so a secrets file missing from `.gitignore` is sent too. To agree once for all runs, `touch ~/.claude/delegation-consent`; without it `delegate.sh` exits with code 3 and Claude asks you before each run.
 
 ## After installing
 
-- Fill `~/.claude/audit-projects.txt` with the projects the daily audit should read.
 - Each project keeps its own facts, commands and checks in its own `CLAUDE.md`; the global rules point to them ("the project checks").
 
 ## What git-safety enforces
 
-The git-safety hook, `hooks/git_safety.py`, runs before every Bash and Monitor command and denies it when any git call in it is one of:
+The git-safety hook, `plugins/git-safety/hooks/git_safety.py`, runs before every Bash and Monitor command and denies it when any git call in it is one of:
 
 - `git push`, `merge`, `rebase`, `reset` or `tag`, with any options;
 - `git commit` with `--amend`, `--no-verify` or `-n`, `--author`, `--all` or `-a`;
@@ -70,11 +107,12 @@ What it does not catch: git aliases, scripts that call git (including `bash scri
 
 ## Daily audit
 
-The daily audit is optional: `./install.sh --timer` enables it. The timer (`systemd/claude-config-audit.timer`) runs `scripts/daily-config-audit.sh` at 19:00, which starts one unattended Opus session that edits your config without asking. Read this before enabling it:
+The daily audit is optional and needs Linux with systemd. To enable it, run `/config-audit:config-audit timer`; Claude asks before it runs `install-timer.sh`. That script copies the timer files into the plugin's data folder (`~/.claude/plugins/data/<id>/timer/`), because the plugin folder changes with each version. Run it again after a plugin update. The timer (`claude-config-audit.timer`) runs `daily-config-audit.sh` from that folder at 19:00. The script starts one unattended Opus session that edits your config without asking. Read this before enabling it:
 
 - Cost: one Opus session every day. The script writes the session's cost to `~/.claude/audits/<date>/wrapper.log` as `cost_usd:` when the session's output could be read.
-- What it reads: `~/.claude`, and the `CLAUDE.md` and `.claude/` of each project in `~/.claude/audit-projects.txt`, plus your prompts of the last 7 days from sessions in those folders. List only projects whose config you wrote yourself: a file in a cloned repository could carry instructions to the session.
+- What it reads: `~/.claude`, and the `CLAUDE.md` and `.claude/` of each project in `~/.claude/audit-projects.txt` (`install-timer.sh` creates it from an example; fill it in), plus your prompts of the last 7 days from sessions in those folders. List only projects whose config you wrote yourself: a file in a cloned repository could carry instructions to the session.
 - What it may edit: it has only Read, Glob, Grep, Edit and Write. Deny rules block edits to `hooks/`, `scripts/`, `plugins/`, `.sh` and `.py` files and `settings*.json` under `~/.claude`, and to `.claude/settings*.json`, `.claude/hooks/`, `.claude/scripts/`, `.sh` and `.py` files and `.mcp.json` in each listed project. Other project files are protected only by the prompt; `outside-config.txt` lists any that changed.
 - What it leaves: `~/.claude/audits/<date>/` holds `report.md`, `changes.diff` (everything the session changed), `backup.tar.gz` (the files before the session) and `new-hooks.txt` if the session added a hook line.
 - Restore: `tar -C / -xzf ~/.claude/audits/<date>/backup.tar.gz` puts the files back as they were before that day's session. It also overwrites your later edits to those files, and it does not remove files the session created.
 - Cleanup: at the start of each run, folders in `~/.claude/audits/` more than 30 days old are deleted. To change the 30, run `systemctl --user edit claude-config-audit.service` and add `Environment=AUDIT_KEEP_DAYS=<days>` under `[Service]`.
+- Remove: uninstalling the plugin does not stop the timer. Run `systemctl --user disable --now claude-config-audit.timer`, then delete `claude-config-audit.service` and `claude-config-audit.timer` from `~/.config/systemd/user/`.
