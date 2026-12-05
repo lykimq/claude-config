@@ -58,7 +58,7 @@ Between tasks, I start these by hand:
 - `/verify:harden` when a module matters.
 - `/verify:speedup` when code is slow, `/verify:shrink` when it is large.
 
-Once a day at 19:00 an optional timer runs an unattended session that audits and edits my config (`config-audit`, costs and limits in [Requirements](#requirements)), and the first session of the next day tells me what it changed.
+Once a week, on Sunday at 19:00, an optional timer runs an unattended session that audits and edits my config (`config-audit`, costs and limits in [Requirements](#requirements)), and the first session after it tells me what it changed.
 
 ## How the rules are laid out
 
@@ -123,7 +123,7 @@ After the writer's own pass, a reviewer and a verifier that cannot edit check th
 | `research` | `researcher`, `statistician`, `codebase-guide` (explains an unfamiliar repository), a hook that flags paper citations in code comments |
 | `comment-limit` | A hook that blocks comment blocks over two lines in Python and Kotlin |
 | `grill-me` | `/grill-me:grill-me` |
-| `config-audit` | `/config-audit:config-audit` and the optional daily timer ([README](plugins/config-audit/README.md)) |
+| `config-audit` | `/config-audit:config-audit` and the optional weekly timer ([README](plugins/config-audit/README.md)) |
 
 ## Adding your own languages and areas
 
@@ -176,7 +176,7 @@ To change a plugin, fork the repository and add your fork as the marketplace; an
 <details>
 <summary>Upgrading from the copy-only install</summary>
 
-Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the docs rules (`rules/docs-style.md`, `rules/results.md`) and the guides that are now in plugins into `~/.claude`, and wired the hooks in `settings.json`. Next to the plugins, those copies run twice and no longer get updates. `install.sh` prints the list of the ones it finds and removes nothing. Delete them by hand (a backup first is wise), and remove the four hook entries that point at `~/.claude/hooks/` from your `settings.json`. If you had the daily timer, run `systemctl --user disable --now claude-config-audit.timer`, then, after installing `config-audit`, run `/config-audit:config-audit timer`.
+Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the docs rules (`rules/docs-style.md`, `rules/results.md`) and the guides that are now in plugins into `~/.claude`, and wired the hooks in `settings.json`. Next to the plugins, those copies run twice and no longer get updates. `install.sh` prints the list of the ones it finds and removes nothing. Delete them by hand (a backup first is wise), and remove the four hook entries that point at `~/.claude/hooks/` from your `settings.json`. If you had the timer from `install.sh`, run `systemctl --user disable --now claude-config-audit.timer`, then, after installing `config-audit`, run `/config-audit:config-audit timer`.
 
 </details>
 
@@ -185,7 +185,7 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 - Claude Code, `git` and `python3`.
 - `jq` and `notify-send` for the notification hooks in the starter `settings.json` (Linux). On another OS, change or remove them.
 - `delegate`: your own signed-in `agy`, `codex` or `vibe`, on the `PATH` of non-interactive shells; their use is billed to those accounts. A run sends HEAD, your uncommitted changes and every untracked file that git does not ignore to Google, OpenAI or Mistral, so a secrets file missing from `.gitignore` is sent too, and `codex` and `agy` may read other files your account can read. A hook asks before each run unless `~/.claude/delegation-consent` exists; it does not catch a command that builds the script's name from parts. `plugins/delegate/skills/delegate/delegate.sh` ships example model names; replace each with a model your account offers, in a fork.
-- `config-audit` timer: Linux with systemd. It runs one unattended Opus session a day that edits `~/.claude` and the projects you list, and reads their prompts of the last 7 days, so list only projects whose config you wrote. It needs `permissions.defaultMode` set to `auto` or an allow rule to write its report; read [its README](plugins/config-audit/README.md) first.
+- `config-audit` timer: Linux with systemd. It runs one unattended Opus session a week that edits `~/.claude` and the projects you list, and reads their prompts of the last 7 days, so list only projects whose config you wrote. It needs `permissions.defaultMode` set to `auto` or an allow rule to write its report; read [its README](plugins/config-audit/README.md) first.
 
 ## License
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily audit and update of the Claude setup (~/.claude and project configs)
+Description=Weekly audit and update of the Claude setup (~/.claude and project configs)
 
 [Service]
 Type=oneshot

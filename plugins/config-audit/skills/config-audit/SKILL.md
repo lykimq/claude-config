@@ -1,6 +1,6 @@
 ---
 name: config-audit
-description: Audits Claude's own configuration (CLAUDE.md files, rules, guides, agents, skills, memory, settings) for size, stale or duplicated content, project facts in global files, broken references and contradictions, and proposes fixes. Use when the user types /config-audit:config-audit or asks to review, clean or optimize the Claude setup, or to install its daily run. Do not use for the code of a repository (use /auditors:audit).
+description: Audits Claude's own configuration (CLAUDE.md files, rules, guides, agents, skills, memory, settings) for size, stale or duplicated content, project facts in global files, broken references and contradictions, and proposes fixes. Use when the user types /config-audit:config-audit or asks to review, clean or optimize the Claude setup, or to install its weekly run. Do not use for the code of a repository (use /auditors:audit).
 argument-hint: "[global|<project path>|all|timer]"
 disable-model-invocation: true
 ---
@@ -25,6 +25,6 @@ Steps:
 5. Leave app-managed state alone: `.credentials.json`, `sessions/`, `session-env/`, `file-history/`, `shell-snapshots/`, `plugins/synced/` and `skills/synced/`.
 6. When the audit is done, run `touch ~/.claude/.last-config-audit` so the date of the last audit is on record.
 
-## Daily run (argument `timer`)
+## Weekly run (argument `timer`)
 
-An optional systemd user timer (Linux) runs this audit unattended at 19:00 with Opus. That run edits config without asking, and it writes `~/.claude/audits/<date>/` (`report.md`, `changes.diff`, `backup.tar.gz`). Before installing, tell the user three things: it costs one Opus session a day; it reads the projects listed in `~/.claude/audit-projects.txt` and their prompts of the last 7 days; and it may edit config files there. Install only after a yes: `bash "${CLAUDE_SKILL_DIR}/timer/install-timer.sh" "${CLAUDE_PLUGIN_DATA}"`. The script copies the timer files into the data folder, because the plugin folder changes with each version. After a plugin update, offer to run it again. Uninstalling the plugin does not stop the timer; the README of this plugin (`plugins/config-audit/README.md`) says how to remove it.
+An optional systemd user timer (Linux) runs this audit unattended on Sundays at 19:00 with Opus. That run edits config without asking, and it writes `~/.claude/audits/<date>/` (`report.md`, `changes.diff`, `backup.tar.gz`). Before installing, tell the user three things: it costs one Opus session a week; it reads the projects listed in `~/.claude/audit-projects.txt` and their prompts of the last 7 days; and it may edit config files there. Install only after a yes: `bash "${CLAUDE_SKILL_DIR}/timer/install-timer.sh" "${CLAUDE_PLUGIN_DATA}"`. The script copies the timer files into the data folder, because the plugin folder changes with each version. After a plugin update, offer to run it again. Uninstalling the plugin does not stop the timer; the README of this plugin (`plugins/config-audit/README.md`) says how to remove it.

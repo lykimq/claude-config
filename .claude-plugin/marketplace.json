@@ -13,6 +13,6 @@
     { "name": "grill-me", "source": "./plugins/grill-me", "description": "/grill-me: be questioned about an idea until you can commit to it." },
     { "name": "delegate", "source": "./plugins/delegate", "description": "Hands checkable work and reviews to agy, codex or vibe in a scratch copy of the repo." },
     { "name": "git-safety", "source": "./plugins/git-safety", "description": "Denies git push, merge, rebase, reset, tag, amend, --no-verify and whole-tree adds in any position." },
-    { "name": "config-audit", "source": "./plugins/config-audit", "description": "/config-audit:config-audit for Claude's own config, with an optional daily systemd run." }
+    { "name": "config-audit", "source": "./plugins/config-audit", "description": "/config-audit:config-audit for Claude's own config, with an optional weekly systemd run." }
   ]
 }

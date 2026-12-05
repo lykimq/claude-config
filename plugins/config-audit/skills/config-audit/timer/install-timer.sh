@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy the daily audit to <data-dir>/timer, since the plugin folder changes per version, and enable its timer.
+# Copy the weekly audit to <data-dir>/timer, since the plugin folder changes per version, and enable its timer.
 # Usage: install-timer.sh <data-dir>   (the skill passes ${CLAUDE_PLUGIN_DATA}; rerun after a plugin update)
 set -euo pipefail
 
@@ -9,7 +9,7 @@ case $1 in
   *) echo "error: the data folder must be an absolute path: '$1'" >&2; exit 2 ;;
 esac
 [[ $1 =~ ^[A-Za-z0-9/._-]+$ ]] || { echo "error: the data folder holds a character systemd or sed would misread: '$1'" >&2; exit 2; }
-command -v systemctl >/dev/null || { echo "error: systemctl not found; the daily run needs systemd" >&2; exit 2; }
+command -v systemctl >/dev/null || { echo "error: systemctl not found; the weekly run needs systemd" >&2; exit 2; }
 
 src=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 dst="$1/timer"

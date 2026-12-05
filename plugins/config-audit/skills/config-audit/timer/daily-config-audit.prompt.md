@@ -1,4 +1,4 @@
-Daily audit and update of the Claude setup. You run unattended at the end of the user's workday; nobody watches this run. This run applies its fixes itself, and the user reviews them the next morning from the report and the diff the wrapper script makes.
+Weekly audit and update of the Claude setup. You run unattended at the end of the user's week; nobody watches this run. This run applies its fixes itself, and the user reviews them in the next session from the report and the diff the wrapper script makes.
 
 Scope: `~/.claude` (CLAUDE.md, rules/, guides/, agents/, skills/ except skills/synced/, plans/, projects/*/memory/) and, for each project listed under "Projects" below, its CLAUDE.md and .claude/ (rules, skills, plans; settings are read only).
 
@@ -9,6 +9,7 @@ Steps:
 3. Repeated corrections: read the file under "User messages path", the user's own prompts of the days named in its first line. Find a correction or standing instruction about how Claude works (for example "do not do X", "always do Y", the same complaint about output) that the user gave in two or more separate sessions or on two or more days and that no CLAUDE.md, rule or guide covers. Ignore requests about what to build. Apply nothing. List each under "For the user" with up to 15 words of each prompt and its date, and the carrier in this order: a hook or deny rule (a command or file check can verify it), then a line in the rules file it belongs to, then a line in CLAUDE.md. Report at most 5.
 4. Apply each fix from steps 1-2 with Edit or Write, then re-read the changed file once to check it.
 5. Write the report to the path given under "Report path": one table (finding, file:line, evidence, action: applied or proposed only), then "Not checked", then "For the user": every fix you did not apply and why.
+6. Open items: read the report under "Previous report path" (none on the first run). Each item of its "For the user" and "Stale" lists that is still open goes into this report with the date it was first listed. An item first listed 14 or more days before this run goes under a last heading "Stale", one line of at most 15 words with its first date, so the user reads the new items first and later runs can still carry it.
 
 Limits:
 

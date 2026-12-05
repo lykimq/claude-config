@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Daily audit of the Claude setup, run by the systemd user timer claude-config-audit.timer.
+# Weekly audit of the Claude setup, run by the systemd user timer claude-config-audit.timer.
 # Claude is given only the tools Read, Glob, Grep, Edit and Write (--tools), so it has no
 # shell and cannot delete files or run git; this script does the backup, the mechanical
 # checks and the diff around it.
@@ -13,8 +13,9 @@ safe_git() { git -c core.fsmonitor=false -c core.hooksPath=/dev/null "$@"; }
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 HOME_DIR="$HOME"
 C="$HOME_DIR/.claude"
-# Audit folders older than this many days are deleted at the start of a run.
-KEEP_DAYS=${AUDIT_KEEP_DAYS:-30}
+# Audit folders older than this many days are deleted at the start of a run; 90 keeps
+# about 13 weekly runs.
+KEEP_DAYS=${AUDIT_KEEP_DAYS:-90}
 [[ $KEEP_DAYS =~ ^[0-9]+$ ]] || { echo "error: AUDIT_KEEP_DAYS=$KEEP_DAYS is not a whole number" >&2; exit 2; }
 # One project directory per line; list only projects whose CLAUDE.md and .claude/ you wrote,
 # because the run reads them and their prompts.
@@ -37,6 +38,7 @@ exec >>"$OUT/wrapper.log" 2>&1
 echo "start $(date -Is)"
 find "$C/audits" -mindepth 1 -maxdepth 1 -type d -name '20??-??-??' -mtime +"$KEEP_DAYS" \
   -print -exec rm -rf {} +
+PREVIOUS=$(find "$C/audits" -mindepth 2 -maxdepth 2 -path "*/20??-??-??/report.md" ! -path "$OUT/*" | sort | tail -1)
 
 # The extension folder changes with each update, so take the newest installed binary.
 CLAUDE_BIN=$(ls -d "$HOME_DIR"/.vscode/extensions/anthropic.claude-code-*-linux-x64 2>/dev/null | sort -V | tail -1)/resources/native-binary/claude
@@ -76,6 +78,10 @@ done
   echo
   echo "$OUT/report.md"
   echo
+  echo "## Previous report path"
+  echo
+  echo "${PREVIOUS:-none}"
+  echo
   echo "## User messages path"
   echo
   echo "$OUT/user-messages.md"
@@ -90,13 +96,13 @@ done
   cat "$OUT/check-before.txt"
   echo '```'
   echo
-  echo "## Git log of each project (last 40 commits)"
+  echo "## Git log of each project (last 100 commits, a week of work)"
   for p in "${PROJECTS[@]}"; do
     echo
     echo "### $p"
     echo
     echo '```text'
-    safe_git -C "$p" log --oneline -40 2>&1
+    safe_git -C "$p" log --oneline -100 2>&1
     echo '```'
   done
 } >"$OUT/prompt.md"
@@ -129,7 +135,7 @@ python3 -I -c 'import json, sys; r = json.load(open(sys.argv[1])); print(r.get("
 
 bash "$HERE/check.sh" >"$OUT/check-after.txt" 2>&1
 
-# One diff of everything the run changed, for the morning review.
+# One diff of everything the run changed, for the review in the next session.
 tmp=$(mktemp -d)
 tar -C "$tmp" -xzf "$OUT/backup.tar.gz"
 : >"$OUT/changes.diff"
