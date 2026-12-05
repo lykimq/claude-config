@@ -1,7 +1,7 @@
 {
   "name": "comment-limit",
   "version": "0.1.0",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "description": "A hook that blocks Python and Kotlin docstrings and comment blocks longer than two lines in the lines Claude just edited.",
   "author": { "name": "lykimq" },
   "keywords": ["comments", "docstrings", "hooks", "python", "kotlin"]

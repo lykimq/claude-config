@@ -1,7 +1,7 @@
 {
   "name": "config-audit",
   "version": "0.2.0",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "description": "/config-audit:config-audit checks Claude's own configuration for size, duplicates, stale and misplaced content and broken references; an optional weekly systemd timer runs it unattended and leaves a report, a diff and a backup.",
   "author": { "name": "lykimq" },
   "keywords": ["configuration", "audit", "maintenance", "systemd"]

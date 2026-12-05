@@ -1,8 +1,6 @@
 # claude-config
 
-This is how I write code with Claude Code every day, kept as plugins and a starter `~/.claude` config for my own machines. Claude writes; read-only agents, other AIs and hooks check. The aim is that what reaches me has been tested and reviewed, with the evidence attached.
-
-This repository is published to be read. It is not licensed for copying, modifying, distributing or selling without my written permission ([License](#license)); the install steps below are the commands I run on my own machines, shown for reference.
+This is how I write code with Claude Code every day, packaged as plugins and a starter `~/.claude` config. Claude writes; read-only agents, other AIs and hooks check. The aim is that what reaches me has been tested and reviewed, with the evidence attached.
 
 I built it because Claude kept saying "done" when it was not, agreed with itself when reviewing its own work, and now and then ignored a rule in `CLAUDE.md`. A hook (a script Claude Code runs on its own before a command, after an edit or when Claude stops) can refuse where a rule can only ask, so the git limits that must hold are hooks and the rest stay rules.
 
@@ -18,7 +16,7 @@ Some shared collections give each agent a persona ("you are a senior engineer") 
 - Writing has its own checks. Docs follow one style skill with a checklist of signs of AI-written prose, and every number is traced to its source before a doc is handed over ([Research and docs](#research-and-docs)).
 - One copy of each instruction. A rule says each instruction has one home, and `/config-audit:config-audit` finds duplicates, contradictions and broken references across `CLAUDE.md`, rules, agents, skills and memory.
 - More than one vendor. Plans and bugs can get a second reading from Codex CLI or Antigravity, and security-relevant diffs from Codex CLI, because a second model sees mistakes that Claude's reading shares with its earlier reasoning.
-- Each piece came from a failure I met. There are nine small plugins, each installed on its own.
+- Each piece came from a failure I met. There are nine small plugins, and you can install them one at a time.
 
 ## A session, from my side
 
@@ -127,33 +125,31 @@ After the writer's own pass, a reviewer and a verifier that cannot edit check th
 | `grill-me` | `/grill-me:grill-me` |
 | `config-audit` | `/config-audit:config-audit` and the optional weekly timer ([README](plugins/config-audit/README.md)) |
 
-## How I add languages and areas
+## Adding your own languages and areas
 
-The rules cover the languages I use (Python, Rust, OCaml, Kotlin). Everything else is added the same way: the general rule goes where it loads at the right time, and a check that must always hold becomes a hook. Rules belong to the starter: I edit them in this repository and run `./install.sh` again. Plugin files (the tools table, the hooks) change here too, with a raised `version` so the installed copies update.
+The rules cover the languages I use (Python, Rust, OCaml, Kotlin). Everything else is added the same way: the general rule goes where it loads at the right time, and a check that must always hold becomes a hook. Rules belong to the starter: edit them in your clone and run `./install.sh` again. Plugin files (the tools table, the hooks) change in a private fork added as your marketplace, so plugin updates do not overwrite them.
 
 A new language, for example Go:
 
-1. Write `rules/go.md` after `rules/python.md`: a `paths:` header (`"**/*.go"`, `"**/go.mod"`), then the formatter, linter, type and test commands, the project layout, and the idioms to follow. It loads only when a `.go` file or `go.mod` opens.
+1. Write `rules/go.md` after `rules/python.md`: a `paths:` header (`"**/*.go"`, `"**/go.mod"`), then the formatter, linter, type and test commands, the project layout, and the idioms you want. It loads only when a `.go` file or `go.mod` opens.
 2. Add `"**/*.go"` to the `paths:` of `rules/code.md`, so the general code rules load too.
 3. Add a Go column to the table in `plugins/auditors/skills/verify-tools/SKILL.md` (profiler, benchmark, property tests, mutation testing, dead code, coverage, fuzzing), so `harden`, `speedup`, `shrink` and the auditors name real tools.
-4. For the hooks to cover Go files, add the suffix to `SPAN_FINDERS` in `plugins/comment-limit/hooks/check_comment_length.py` (with a function that finds Go comment blocks) and to `CODE_SUFFIXES` in `plugins/research/hooks/check_paper_citations.py` and in `plugins/verify/hooks/remind_verify_change.py` (the Stop reminder).
+4. If you want the hooks on Go files, add the suffix to `SPAN_FINDERS` in `plugins/comment-limit/hooks/check_comment_length.py` (with a function that finds Go comment blocks) and to `CODE_SUFFIXES` in `plugins/research/hooks/check_paper_citations.py` and in `plugins/verify/hooks/remind_verify_change.py` (the Stop reminder).
 5. Raise `version` in each changed plugin's `plugin.json`, so installed copies update.
 
-Other areas follow the same pattern. The rows below are my plan; none of the rule files or hooks in them exist in this repository yet. I pick the place by when the rule should load:
+Other areas follow the same pattern. The rows below are suggestions; none of the rule files or hooks in them exist in this repository yet. Pick the place by when the rule should load:
 
 | Area | Rule (loads by file) | Agent or skill (on demand) | Hook (always) |
 | :--- | :--- | :--- | :--- |
 | GUI and design | `rules/ui.md` on `**/*.tsx`, `**/*.kt` screens: components, accessibility, states to cover | a read-only UI reviewer that checks screenshots against the design | none: no command can check a UI rule |
 | CI | `rules/ci.md` on `.github/workflows/**`: pinned action versions, least permissions, cache keys | list the CI steps as the lint and test commands in the project's `CLAUDE.md`, so `/verify:verify-change` runs them | deny edits that add `secrets` to a `pull_request_target` workflow |
-| Security | `rules/security.md` on input, auth and SQL code | `auditors:security-auditor` already exists; add the project's threat model to its brief | deny commands that print secrets or `.env` files |
+| Security | `rules/security.md` on input, auth and SQL code | `auditors:security-auditor` already exists; add your threat model to its brief | deny commands that print secrets or `.env` files |
 | Production and deploy | `rules/deploy.md` on `Dockerfile`, `k8s/**`: health checks, limits, rollback | a release checklist skill run by hand before a deploy | deny `kubectl apply`, `terraform apply` and deploy commands, as `git-safety` denies push |
 | Cloud and infrastructure | `rules/terraform.md` on `**/*.tf`: modules, state, tags, least privilege | `terraform plan` output reviewed by an auditor | deny `apply` and `destroy` |
 
-Facts that belong to one repository (its stack, commands, services, data sources) go in that project's `CLAUDE.md` and `.claude/rules/`, not in the global files; a project's own agents go in `.claude/agents/`. I keep each rule checkable: a command or a file check that tells right from wrong, as in [How the rules are laid out](#how-the-rules-are-laid-out).
+Facts that belong to one repository (its stack, commands, services, data sources) go in that project's `CLAUDE.md` and `.claude/rules/`, not in the global files; a project's own agents go in `.claude/agents/`. Keep each rule checkable: a command or a file check that tells right from wrong, as in [How the rules are laid out](#how-the-rules-are-laid-out).
 
-## How I install it
-
-On my own machines, the plugins come from this repository as a marketplace. I run:
+## Install
 
 ```text
 /plugin marketplace add lykimq/claude-config
@@ -162,27 +158,35 @@ On my own machines, the plugins come from this repository as a marketplace. I ru
 /plugin install git-safety@checked-work
 ```
 
-`verify` calls the agents in `auditors`, so both are installed. The others are added the same way; `delegate` and `config-audit` have the extra needs listed in [Requirements](#requirements).
+`verify` calls the agents in `auditors`, so install both. Add the others the same way, after reading [Requirements](#requirements) for `delegate` and `config-audit`.
 
 ### Starter
 
-The plugins cannot carry global rules or settings, so those come from the repository itself. I run:
+The plugins cannot carry global rules or settings, so those come from a clone. Before you run `install.sh`, open `CLAUDE.md` and edit "Talking to me" and the git rules: they are written in the first person, about my account and my habits, and `install.sh` replaces your own `~/.claude/CLAUDE.md` with it.
 
 ```bash
+git clone https://github.com/lykimq/claude-config ~/claude-config
 cd ~/claude-config && ./install.sh
 ```
 
-`install.sh` copies `CLAUDE.md`, `rules/` (code, the four language rules, docs) and `guides/agents.md` into `~/.claude`, replacing `~/.claude/CLAUDE.md`. Before it replaces a file that differs, it saves the old one under `~/.claude/backups/claude-config-<time>/`. It never replaces an existing `settings.json`; it writes `settings.json.new` to merge by hand. That file allows `git add` and `git commit`, denies history-changing git commands as a second layer behind the hook, and adds notification hooks.
+`install.sh` copies `CLAUDE.md`, `rules/` (code, the four language rules, docs) and `guides/agents.md` into `~/.claude`, replacing your `~/.claude/CLAUDE.md`. Before it replaces a file that differs, it saves the old one under `~/.claude/backups/claude-config-<time>/`. It never replaces an existing `settings.json`; it writes `settings.json.new` for you to merge. That file allows `git add` and `git commit`, denies history-changing git commands as a second layer behind the hook, and adds notification hooks. `CLAUDE.md` is written in the first person, so edit its "Talking to me" section first.
 
-A plugin is changed in this repository, never in an installed copy: an edit to an installed copy is lost at the next update.
+To change a plugin, make a private fork and add it as your marketplace for your own machines; an edit to an installed copy is lost at the next update. The [License](#license) lets you change it for your own use; publishing, sharing or listing the changed copy needs my permission.
+
+<details>
+<summary>Upgrading from the copy-only install</summary>
+
+Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the docs rules (`rules/docs-style.md`, `rules/results.md`) and the guides that are now in plugins into `~/.claude`, and wired the hooks in `settings.json`. Next to the plugins, those copies run twice and no longer get updates. `install.sh` prints the list of the ones it finds and removes nothing. Delete them by hand (a backup first is wise), and remove the four hook entries that point at `~/.claude/hooks/` from your `settings.json`. If you had the timer from `install.sh`, run `systemctl --user disable --now claude-config-audit.timer`, then, after installing `config-audit`, run `/config-audit:config-audit timer`.
+
+</details>
 
 ## Requirements
 
 - Claude Code, `git` and `python3`.
-- `jq` and `notify-send` for the notification hooks in the starter `settings.json` (Linux). On another OS I change or remove them.
-- `delegate`: a signed-in `agy`, `codex` or `vibe`, on the `PATH` of non-interactive shells; their use is billed to those accounts. A run sends HEAD, the uncommitted changes and every untracked file that git does not ignore to Google, OpenAI or Mistral, so a secrets file missing from `.gitignore` is sent too, and `codex` and `agy` may read other files the account can read. A hook asks before each run unless `~/.claude/delegation-consent` exists; it does not catch a command that builds the script's name from parts. The model names in `plugins/delegate/skills/delegate/delegate.sh` must be models the signed-in accounts offer.
-- `config-audit` timer: Linux with systemd. It runs one unattended Opus session a week that edits `~/.claude` and the listed projects, and reads their prompts since the previous run (at least 7 days), so the list holds only projects whose config I wrote. It needs `permissions.defaultMode` set to `auto` or an allow rule to write its report; read [its README](plugins/config-audit/README.md) first.
+- `jq` and `notify-send` for the notification hooks in the starter `settings.json` (Linux). On another OS, change or remove them.
+- `delegate`: your own signed-in `agy`, `codex` or `vibe`, on the `PATH` of non-interactive shells; their use is billed to those accounts. A run sends HEAD, your uncommitted changes and every untracked file that git does not ignore to Google, OpenAI or Mistral, so a secrets file missing from `.gitignore` is sent too, and `codex` and `agy` may read other files your account can read. A hook asks before each run unless `~/.claude/delegation-consent` exists; it does not catch a command that builds the script's name from parts. `plugins/delegate/skills/delegate/delegate.sh` ships example model names; replace each with a model your account offers, in a private fork.
+- `config-audit` timer: Linux with systemd. It runs one unattended Opus session a week that edits `~/.claude` and the projects you list, and reads their prompts since the previous run (at least 7 days), so list only projects whose config you wrote. It needs `permissions.defaultMode` set to `auto` or an allow rule to write its report; read [its README](plugins/config-audit/README.md) first.
 
 ## License
 
-All rights reserved, see [LICENSE](LICENSE). Copying, modifying, distributing or selling any part of this repository needs my written permission.
+Free to install and use, for any purpose, on any machine you control, and to change for your own use. Without my written permission you may not share, publish, sell, rent or sublicense it, any part of it or a changed version, list any part of it on a public marketplace, or include any part of it in another product or service. It is provided as is, with no warranty. The terms are in [LICENSE](LICENSE).

@@ -1,9 +1,17 @@
-Copyright (c) 2026 lykimq. All rights reserved.
+Copyright (c) 2026 lykimq. All rights reserved except as granted below.
 
-This repository and every file in it are the property of the copyright holder.
-No permission is granted to copy, modify, merge, publish, distribute,
-sublicense or sell this software or any part of it, or to make works based on
-it, without prior written permission from the copyright holder.
+Permission is granted, free of charge, to download, install and use this
+software for any purpose, on any machine you control, to make the copies
+needed to do so, and to modify it for your own use. A private fork or a plugin
+marketplace that only you can reach, used for your own installs, counts as
+your own use.
+
+Without prior written permission from the copyright holder, you may not:
+- distribute, publish or share this software, any part of it, or any modified
+  version of it;
+- sell, rent or sublicense it or any part of it, or list it or any part of it
+  on a public marketplace;
+- include it, or any part of it, in another product or service.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
