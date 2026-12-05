@@ -37,7 +37,12 @@ GUARDED_KEYS = (
     "include.", "includeif.", "interactive.difffilter", "core.askpass",
     "core.alternaterefscommand", "uploadpack.packobjectshook", "gc.pruneexpire",
     "gc.reflogexpire", "gc.worktreepruneexpire", "gc.rerere", "maintenance.",
+    "fetch.prune",
 )  # fmt: skip
+# Keys that make an allowed `git fetch` delete refs or force them (`+refs/*:refs/*`).
+GUARDED_REMOTE_KEY = re.compile(
+    r"remote\..+\.(prune|prunetags|fetch|mirror)", re.DOTALL
+)
 # Endings of per-name keys that run a program: `remote.origin.uploadpack`, `diff.x.command`.
 GUARDED_KEY_ENDS = (
     ".uploadpack",
@@ -86,8 +91,9 @@ SCRIPT_OPTIONS = {"env": ("S", "--split-string"), "flock": ("c", "--command")}
 # Words that may come before a command's program.
 KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{", "coproc"}
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*\+?=.*", re.DOTALL)
-# Long options git accepts by a unique prefix, so a prefix this long counts as the option.
-MIN_PREFIX = 4
+# git takes any unique prefix of a long option (`git add --a` is `--all`), so a prefix of
+# one letter after the dashes counts as the option.
+MIN_PREFIX = 3
 WORD_END = " \t\r\n;&|()<>"
 # An unquoted `{a,b}` or `{a..c}` expands to several words (`g{i,}t` gives `git gt`).
 BRACE = re.compile(r"(?<!\$)\{[^{}]*(,|\.\.)[^{}]*\}")
@@ -317,6 +323,8 @@ def check_fetch(_sub: str, args: list[str], _cwd: str) -> Verdict | None:
     forced = next((o for o in operands if o.startswith("+")), None)
     if forced:
         return deny(f"git fetch {forced}")
+    if has(options, "--stdin"):  # refspecs the hook cannot see, `+` ones among them
+        return ask("git fetch --stdin")
     # `src:dst` writes a ref the hook cannot judge; the remote's own refspec is the safe default.
     mapped = next((o for o in operands if ":" in o), None)
     return ask(f"git fetch {mapped}") if mapped else None
@@ -439,7 +447,11 @@ def check_git_call(args: list[str], cwd: str) -> Verdict | None:
         if word == "-C":
             cwd = posixpath.join(cwd, expand(following, cwd))
         key = config_key(word, following)
-        if key.startswith(GUARDED_KEYS) or key.endswith(GUARDED_KEY_ENDS):
+        if (
+            key.startswith(GUARDED_KEYS)
+            or key.endswith(GUARDED_KEY_ENDS)
+            or GUARDED_REMOTE_KEY.fullmatch(key)
+        ):
             return deny(f"git -c {key}")
         if word.startswith("--exec-path="):  # runs every subcommand from another folder
             return deny("git --exec-path")
@@ -488,18 +500,29 @@ GH_READ_GROUPS = {"help", "version", "status", "search"}
 def check_gh_call(args: list[str]) -> Verdict | None:
     """The verdict on `gh <args>`: reads pass, publishing and deleting are denied."""
     options, operands = parse(args, GH)
-    if not operands or operands[0] in GH_READ_GROUPS:
+    if not operands:
         return None
     group = operands[0]
     action = operands[1] if len(operands) > 1 else ""
     if group == "api":
         return check_gh_api(options, action)
     overwrites = has(options, "--clobber", "-O", "--output")
-    if group == "release" and action == "download" and overwrites:
-        return ask(f"gh release download {overwrites}")
-    return classify(
-        action, GH_READ.get(group, set()), GH_DENIED.get(group, set()), f"gh {group}"
-    )
+    chosen_by = group if group in GH_READ_GROUPS else action
+    if group in GH_READ_GROUPS:
+        verdict = None
+    elif group == "release" and action == "download" and overwrites:
+        verdict = ask(f"gh release download {overwrites}")
+    else:
+        read, denied = GH_READ.get(group, set()), GH_DENIED.get(group, set())
+        verdict = classify(action, read, denied, f"gh {group}")
+    if verdict and verdict[0] == "deny":
+        return verdict
+    # An option the hook does not know may take the next word as its value, so the
+    # action may be another word (`gh pr -A view merge 1`).
+    before = args[: args.index(chosen_by)] if chosen_by else args
+    if any(word.startswith("-") for word in before):
+        return ask(f"gh {group} with an option before {chosen_by or 'the action'}")
+    return verdict
 
 
 def check_gh_api(options: list[Option], endpoint: str) -> Verdict | None:

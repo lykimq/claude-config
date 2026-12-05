@@ -189,6 +189,16 @@ DENIED = [
     "env -S 'git' push",
     "env --split 'git push'",
     "bash <<A <<B\necho hi\nA\ngit push\nB",
+    "git add --a",
+    "git branch --d x",
+    "git restore -S --w a",
+    "git mv --f a b",
+    "gh -R a/b pr merge 1",
+    "git -c fetch.prune=true fetch",
+    "git -c fetch.pruneTags=true fetch",
+    "git -c remote.origin.prune=true fetch",
+    "git -c remote.origin.fetch=+refs/*:refs/* fetch",
+    "git -c remote.origin.mirror=true fetch",
 ]
 
 ALLOWED = [
@@ -283,6 +293,8 @@ ALLOWED = [
     "$'g\\it' push",
     "git commit -m $'Subject\\n\\n- body'",
     "echo ${x,,}",
+    "gh pr view 1 --json title",
+    "git -c remote.origin.url=../x fetch origin",
 ]
 
 ASKED = [
@@ -327,6 +339,9 @@ ASKED = [
     "flock --wait 5 /tmp/l git frob",
     "g{i,}t push",
     "git log {a..c}",
+    "gh pr -A view merge 1",
+    "gh -R a/b pr view 1",
+    "git fetch --stdin origin",
 ]
 
 
