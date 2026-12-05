@@ -185,4 +185,4 @@ A plugin is changed in this repository, never in an installed copy: an edit to a
 
 ## License
 
-All rights reserved, see [LICENSE](LICENSE). Copying, modifying, distributing or selling any part of this repository needs my written permission. Versions published before this notice, that is every commit before `1cfe213` (2026-12-05), stay under the MIT License.
+All rights reserved, see [LICENSE](LICENSE). Copying, modifying, distributing or selling any part of this repository needs my written permission.
