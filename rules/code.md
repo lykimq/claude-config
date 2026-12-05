@@ -31,7 +31,6 @@ Structure:
 - No dead code: no unused functions, parameters, imports or variables, no commented-out code, no options that nothing sets. Delete instead of disabling.
 - A function does one thing, and its name says which (a verb and what it acts on), so a reader can use it without reading the body. A name that needs "and" means two functions. Modules group what changes together.
 - Variables, types and modules are named in the domain's words, spelled out (`order_count`, not `oc`; `i`, `db`, `url` are fine). A boolean reads as a question (`is_paid`, `has_children`). A unit the type does not carry goes in the name (`timeout_s`).
-- Don't write a comment that says what a line does; rename or extract so the code says it. Comments stay for why and for sources (see "Comments and docs").
 - Aim for a function that fits on one screen, about 30 lines. At 40 or more, look for a part you can name and extract it. Split by meaning, not to reach a number: a 35-line function that reads straight through can stay, a 15-line one that mixes parsing and I/O should not. The linter's limits (ruff: 50 statements, 12 branches) are a backstop, not a target.
 - A function works at one level: it calls named steps and does not mix them with low-level detail. Read in order, the names of the steps tell what the function does. Don't extract a helper that only restates its lines under a name like `step2`.
 - Follow the language's standard project layout and toolchain (see the language file).
@@ -64,7 +63,7 @@ Errors:
 - Validate at the system boundary (user input, files, external APIs). Don't add checks for cases that can't happen, and no code for hypothetical future needs.
 
 Comments and docs:
-- A comment says why: the rule or what it avoids. One short line in plain, human wording, two at most. Never a multi-line explanatory block that reads as AI-written (no worked examples, no "which may itself hold ..."). Don't restate what the code says. The same limit holds for module and class docstrings; the comment-limit plugin's PostToolUse hook blocks a Python or Kotlin docstring or comment block over two lines.
+- A comment says why: the rule or what it avoids. One short line in plain, human wording, two at most. Never a multi-line explanatory block that reads as AI-written (no worked examples, no "which may itself hold ..."). Don't restate what the code says; rename or extract so the code says it. The same limit holds for module and class docstrings; the comment-limit plugin's PostToolUse hook blocks a Python or Kotlin docstring or comment block over two lines.
 - When code is outdated or wrong, change the code and its comment together. A comment never says "would be" or "possibly"; if it needs that, extract a named function instead.
 - No narration of the work: no "Now we", "Let's", "First I", "Fixed bug", "Updated to", no thinking out loud, no dates or history, no references to report sections.
 - No TODO without the reason and the condition for doing it.
