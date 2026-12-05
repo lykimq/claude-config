@@ -189,4 +189,4 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 
 ## License
 
-Free to install and use, for any purpose, on any machine you control, and to change for your own use. Without my written permission you may not share, publish, sell, rent or sublicense it, any part of it or a changed version, list any part of it on a public marketplace, or include any part of it in another product or service. It is provided as is, with no warranty. The terms are in [LICENSE](LICENSE).
+Free for any individual to install and use, for any purpose, on machines they use themselves, and to change for their own use. Without my written permission you may not share, publish, sell, rent or sublicense it, any part of it or a changed version, list any part of it on a public marketplace, include any part of it in another product or service, or install it for other people, as a company or team does for its staff. It is provided as is, with no warranty. The terms are in [LICENSE](LICENSE).
