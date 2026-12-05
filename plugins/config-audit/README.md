@@ -1,5 +1,10 @@
 # config-audit
 
+```text
+/plugin marketplace add lykimq/claude-config
+/plugin install config-audit@checked-work
+```
+
 `/config-audit:config-audit` checks Claude's own config (`~/.claude` and the projects you list): `CLAUDE.md` files, rules, guides, agents, skills, memory and settings, for size, duplicates, broken references and contradictions. Its argument is `global`, a project path, `all` (the default) or `timer`; see [its SKILL.md](skills/config-audit/SKILL.md). The daily run below is optional and needs Linux with systemd.
 
 ## Daily audit
