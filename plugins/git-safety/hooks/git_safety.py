@@ -78,11 +78,16 @@ def blocked_option(sub: str, word: str) -> tuple[str | None, bool]:
 def check_git_call(args: list[str], cwd: str) -> str | None:
     """The rule broken by `git <args>` run in cwd, or None."""
     i = 0
+    skips_hooks = False
     while i < len(args) and args[i].startswith("-"):
         if args[i] == "--":
             return None
         if args[i] == "-C" and i + 1 < len(args):
             cwd = posixpath.join(cwd, expand(args[i + 1], cwd))
+        if args[i] in ("-c", "--config-env") and i + 1 < len(args):
+            skips_hooks |= redirects_hooks(args[i + 1])
+        elif args[i].startswith("--config-env="):
+            skips_hooks |= redirects_hooks(args[i].split("=", 1)[1])
         i += 2 if args[i] in GLOBAL_WITH_VALUE else 1
     if i >= len(args):
         return None
@@ -90,6 +95,8 @@ def check_git_call(args: list[str], cwd: str) -> str | None:
     sub = "add" if sub == "stage" else sub  # git's own synonym
     if sub in BLOCKED_SUBCOMMANDS:
         return f"git {sub}"
+    if sub == "commit" and skips_hooks:
+        return "git -c core.hooksPath commit"  # same effect as --no-verify
     paths: list[str] = []
     is_value = False
     for k, word in enumerate(rest):
@@ -109,6 +116,11 @@ def check_git_call(args: list[str], cwd: str) -> str | None:
     return None
 
 
+def redirects_hooks(setting: str) -> bool:
+    """True for a `-c` or `--config-env` value that sets core.hooksPath (git config names ignore case)."""
+    return setting.lower().startswith("core.hookspath")
+
+
 def is_whole_tree(path: str, cwd: str) -> bool:
     """True for a path that takes a whole tree: `.`, `../..`, `./*`, `:/`, cwd or above it."""
     if path.startswith(":"):
@@ -124,7 +136,7 @@ def is_whole_tree(path: str, cwd: str) -> bool:
         )
     path = expand(path, cwd)
     norm = posixpath.normpath(posixpath.join(cwd, path))
-    if posixpath.basename(norm) == "*":
+    if posixpath.basename(norm) in ("*", "**"):
         norm = posixpath.dirname(norm) or "."
     if posixpath.isabs(norm) and cwd:
         here = posixpath.normpath(cwd)

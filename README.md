@@ -30,7 +30,7 @@ The plugins, in Claude Code. These three are the core: `verify` runs checks befo
 /plugin install git-safety@checked-work
 ```
 
-Add the others the same way (`docs`, `research`, `comment-limit`, `grill-me`, `delegate`, `config-audit`). Install `verify` and `auditors` together.
+Add the others the same way (`docs`, `research`, `comment-limit`, `grill-me`, `delegate`, `config-audit`; read the `delegate` and `config-audit` rows of the table first, both have costs). Install `verify` and `auditors` together.
 
 The starter, from a clone. It writes into `~/.claude`, including your `CLAUDE.md`, with a backup of anything it replaces:
 
@@ -45,7 +45,7 @@ cd ~/claude-config
 <details>
 <summary>Upgrading from the copy-only install</summary>
 
-Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the docs rules (`rules/docs-style.md`, `rules/results.md`) and the guides that are now in plugins into `~/.claude`, and wired the hooks in `settings.json`. Next to the plugins, those copies run twice and no longer get updates. `install.sh` lists the ones it finds and removes nothing. Delete them by hand (a backup first is wise), and remove the four hook entries that point at `~/.claude/hooks/` from your `settings.json`. If you had the daily timer, run `systemctl --user disable --now claude-config-audit.timer`, then, after installing `config-audit`, run `/config-audit:config-audit timer`.
+Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the docs rules (`rules/docs-style.md`, `rules/results.md`) and the guides that are now in plugins into `~/.claude`, and wired the hooks in `settings.json`. Next to the plugins, those copies run twice and no longer get updates. `install.sh` prints the list of the ones it finds and removes nothing. Delete them by hand (a backup first is wise), and remove the four hook entries that point at `~/.claude/hooks/` from your `settings.json`. If you had the daily timer, run `systemctl --user disable --now claude-config-audit.timer`, then, after installing `config-audit`, run `/config-audit:config-audit timer`.
 
 </details>
 
@@ -63,8 +63,8 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 | `comment-limit` | An Edit/Write hook that blocks Python and Kotlin docstrings and comment blocks over two lines. Separate from the others because a plugin's hooks can only be turned off by disabling the whole plugin. |
 | `grill-me` | `/grill-me:grill-me`: Claude questions you about an idea until you can commit to it. |
 | `delegate` | `/delegate:delegate` and `delegate.sh`: runs `agy` (Antigravity), `codex` (Codex CLI) or `vibe` (Mistral Vibe) on a brief in a copy of the repo, in edit or review mode. It sends the repo's files to that tool's provider; see [Requirements](#requirements). |
-| `git-safety` | A Bash and Monitor hook that denies git calls rewriting or publishing history; see [What git-safety enforces](#what-git-safety-enforces). |
-| `config-audit` | `/config-audit:config-audit` checks Claude's own config, with an optional daily systemd run; see [Daily audit](#daily-audit). |
+| `git-safety` | A hook on shell commands (the Bash and Monitor tools) that denies git calls rewriting or publishing history; what it denies and what it misses are in [its README](plugins/git-safety/README.md). |
+| `config-audit` | `/config-audit:config-audit` checks Claude's own config, with an optional daily systemd run that edits your config unattended and costs one Opus session a day; see [its README](plugins/config-audit/README.md). |
 
 </details>
 
@@ -82,7 +82,7 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 
 </details>
 
-The repository also has `tests/`, which `install.sh` does not copy: `python3 -I -B -m pytest -p no:cacheprovider tests/` (needs pytest) checks that sample commands are denied, allowed or put to you as a question by the git-safety hook.
+`tests/` holds the git-safety hook tests; `install.sh` does not copy it. The test command is in the [git-safety README](plugins/git-safety/README.md).
 
 ## How a session runs
 
@@ -92,7 +92,7 @@ The repository also has `tests/`, which `install.sh` does not copy: `python3 -I 
 4. Changed docs go to `docs:doc-reviewer`, and results docs then go to `docs:verifier`.
 5. Claude stages only the task's files, commits once with a plain message, updates the plan file (the file that records the task's status, decisions and next step), and ends with a prompt for the next step that you can paste.
 
-Long, checkable work or a second opinion can go to another CLI through `/delegate:delegate`. The daily `config-audit` run keeps the config itself in shape.
+Long, checkable work or a second opinion can go to another CLI through `/delegate:delegate`. The optional `config-audit` timer can audit the config daily.
 
 ## Requirements
 
@@ -106,46 +106,7 @@ Long, checkable work or a second opinion can go to another CLI through `/delegat
 - Each project keeps its own facts, commands and checks in its own `CLAUDE.md`; the global rules point to them ("the project checks").
 - `CLAUDE.md` is written in the first person, and "me" is you. Edit its "Talking to me" section first: the reply language, the short-reply rule and the hand-off prompt after each task are my taste.
 - Delete the `rules/` files for languages you do not use. They load only when a matching file is opened, so leaving them costs nothing.
-- Install only the plugins you want. `comment-limit` is its own plugin because a plugin's hooks can only be turned off by disabling the whole plugin.
 - Agent models are the `model:` line in each agent's frontmatter (Opus for design, security and results text, Sonnet for checks). To change one, or anything else in a plugin, fork the repository and add your fork as the marketplace: an edit to the installed copy is lost at the next update. Raise `version` in the plugin's `plugin.json` when you publish a change, because installed copies stay on their version until it changes.
-
-## What git-safety enforces
-
-The git-safety hook, `plugins/git-safety/hooks/git_safety.py`, runs before every Bash and Monitor command and denies it when any git call in it is one of:
-
-- `git push`, `merge`, `rebase`, `reset` or `tag`, with any options;
-- `git commit` with `--amend`, `--no-verify` or `-n`, `--author`, `--all` or `-a`;
-- `git add` with `-A`, `--all`, `--no-ignore-removal`, `-u` or `--update`;
-- `git add` or `git commit` with a path that covers a whole tree once normalised (`.`, `./`, `*`, `./*`, `/`, `..`, `../..`, `src/..`, `../repo` from inside `repo`), a path to the directory git runs in or a folder above it (absolute, or starting with `~`, `$HOME` or `$PWD`; the directory is the session's, changed by `cd dir &&` and `git -C dir`), or a path starting with `:` (`:/`, `:!x`).
-
-`git stage` counts as `git add`.
-
-It finds the call and the option in any position:
-
-- after `cd x &&`, `;`, `|`, a new line (lines joined with a trailing `\` count as one), or a redirection (`2>&1`);
-- after the options git takes before the subcommand (`git -C dir push`);
-- inside `$(...)`, backticks (nested ones too), `<(...)`, `>(...)` and `eval`;
-- in a script given to a shell with `-c`, as a heredoc or as a here-string (`bash -euo pipefail -c '...'`, `bash <<'EOF'`, `bash <<< '...'`, `fish -c`, `script -c`);
-- with the shell or `eval` after `VAR=1` or a shell keyword (`KEYWORDS` in the hook: `do`, `then`, `if`, `{` ...), or as the first shell or `eval` after a launcher (`WRAPPERS`: `sudo`, `env`, `xargs`, `timeout`, `find`, `uv`, `uvx` ...);
-- in bundled short options (`-nm`, `-am`) and in long options shortened to a prefix of at least 4 characters counting the two dashes (`--am`).
-
-Any other heredoc body (the lines between `<<EOF` and `EOF`) is not read as commands, so a commit message may name these commands; with an unquoted `<<EOF` its `$(...)` and backticks are still checked, since the shell runs them. The hook reads words, not what git will do, so `echo git push` is denied too.
-
-The hook asks you, instead of denying, when it cannot see enough: a command it cannot parse (unbalanced quotes, a heredoc with no end line), a shell run directly (not through a launcher) that reads its script from stdin (`echo ... | bash`, `bash < file`), a path for `git add` or `git commit` that a substitution may turn into a whole tree (`git add $(git diff --name-only)`; `"$(pwd)/src/a.py"` is fine), and any error the hook raises while checking. A hook that times out (20 s) or cannot start lets the command run.
-
-What it does not catch: git aliases, scripts that call git (including `bash script.sh`), commands built from variables (`g=git; $g push`), git subcommands not listed above (`pull`, `branch -f`, `update-ref`), and identity changes through `-c user.*` or `GIT_AUTHOR_*`. Those are left to the rules in `CLAUDE.md`. The deny rules in `settings.json` stay as a second layer; a rule such as `Bash(git commit --amend*)` matches only a command that starts with that text, so `git commit -m x --amend` passes it.
-
-## Daily audit
-
-The daily audit is optional and needs Linux with systemd. To enable it, run `/config-audit:config-audit timer`; Claude asks before it runs `install-timer.sh`. That script copies the timer files into the plugin's data folder (`~/.claude/plugins/data/<id>/timer/`), because the plugin folder changes with each version. Run it again after a plugin update. The timer (`claude-config-audit.timer`) runs `daily-config-audit.sh` from that folder at 19:00. The script starts one unattended Opus session that edits your config without asking. Read this before enabling it:
-
-- Cost: one Opus session every day. The script writes the session's cost to `~/.claude/audits/<date>/wrapper.log` as `cost_usd:` when the session's output could be read.
-- What it reads: `~/.claude`, and the `CLAUDE.md` and `.claude/` of each project in `~/.claude/audit-projects.txt` (`install-timer.sh` creates it from an example; fill it in), plus your prompts of the last 7 days from sessions in those folders. List only projects whose config you wrote yourself: a file in a cloned repository could carry instructions to the session.
-- What it may edit: it has only Read, Glob, Grep, Edit and Write. Deny rules block edits to `hooks/`, `scripts/`, `plugins/`, `.sh` and `.py` files and `settings*.json` under `~/.claude`, and to `.claude/settings*.json`, `.claude/hooks/`, `.claude/scripts/`, `.sh` and `.py` files and `.mcp.json` in each listed project. Other project files are protected only by the prompt; `outside-config.txt` lists any that changed.
-- What it leaves: `~/.claude/audits/<date>/` holds `report.md`, `changes.diff` (everything the session changed), `backup.tar.gz` (the files before the session) and `new-hooks.txt` if the session added a hook line.
-- Restore: `tar -C / -xzf ~/.claude/audits/<date>/backup.tar.gz` puts the files back as they were before that day's session. It also overwrites your later edits to those files, and it does not remove files the session created.
-- Cleanup: at the start of each run, folders in `~/.claude/audits/` more than 30 days old are deleted. To change the 30, run `systemctl --user edit claude-config-audit.service` and add `Environment=AUDIT_KEEP_DAYS=<days>` under `[Service]`.
-- Remove: uninstalling the plugin does not stop the timer. Run `systemctl --user disable --now claude-config-audit.timer`, then delete `claude-config-audit.service` and `claude-config-audit.timer` from `~/.config/systemd/user/`.
 
 ## License
 
