@@ -6,20 +6,30 @@ set -uo pipefail
 
 HOME_DIR="$HOME"
 C="$HOME_DIR/.claude"
-# One project directory per line; add a project when it gets a CLAUDE.md or .claude/ of its own.
+# Audit folders older than this many days are deleted at the start of a run.
+KEEP_DAYS=${AUDIT_KEEP_DAYS:-30}
+[[ $KEEP_DAYS =~ ^[0-9]+$ ]] || { echo "error: AUDIT_KEEP_DAYS=$KEEP_DAYS is not a whole number" >&2; exit 2; }
+# One project directory per line; list only projects whose CLAUDE.md and .claude/ you wrote,
+# because the run reads them and their prompts.
 PROJECTS_FILE="$C/audit-projects.txt"
 PROJECTS=()
 if [ -f "$PROJECTS_FILE" ]; then
   while IFS= read -r line; do
-    [ -n "$line" ] && [ "${line#\#}" = "$line" ] && PROJECTS+=("${line/#\~/$HOME_DIR}")
+    [ -n "$line" ] && [ "${line#\#}" = "$line" ] && PROJECTS+=("$(realpath -m "${line/#\~/$HOME_DIR}")")
   done <"$PROJECTS_FILE"
 fi
+
+# The same encoding Claude Code uses for its transcript folders, so two projects
+# with the same basename get different names.
+slug() { printf '%s' "${1//[^A-Za-z0-9]/-}"; }
 
 DATE=$(date +%F)
 OUT="$C/audits/$DATE"
 mkdir -p "$OUT"
 exec >>"$OUT/wrapper.log" 2>&1
 echo "start $(date -Is)"
+find "$C/audits" -mindepth 1 -maxdepth 1 -type d -name '20??-??-??' -mtime +"$KEEP_DAYS" \
+  -print -exec rm -rf {} +
 
 # The extension folder changes with each update, so take the newest installed binary.
 CLAUDE_BIN=$(ls -d "$HOME_DIR"/.vscode/extensions/anthropic.claude-code-*-linux-x64 2>/dev/null | sort -V | tail -1)/resources/native-binary/claude
@@ -29,20 +39,23 @@ if [ ! -x "$CLAUDE_BIN" ]; then
   exit 1
 fi
 
-# Backup of every file the run may edit, relative to $HOME so it restores with one tar -x.
-paths=(.claude/CLAUDE.md .claude/rules .claude/guides .claude/agents .claude/skills
-  .claude/plans .claude/scripts .claude/settings.json)
-for m in "$C"/projects/*/memory; do paths+=("${m#"$HOME_DIR"/}"); done
-for p in "${PROJECTS[@]}"; do
-  for f in "$p/CLAUDE.md" "$p/.claude"; do [ -e "$f" ] && paths+=("${f#"$HOME_DIR"/}"); done
-done
-tar -C "$HOME_DIR" --exclude=.claude/skills/synced -czf "$OUT/backup.tar.gz" "${paths[@]}"
+# Backup of every file the run may edit, plus the files it must not edit (hooks,
+# scripts, settings), so the diff shows a change to either. Paths are relative to /
+# so projects outside $HOME work too; restore with tar -C / -xzf.
+paths=("$C/CLAUDE.md" "$C/rules" "$C/guides" "$C/agents" "$C/skills" "$C/plans"
+  "$C/hooks" "$C/scripts" "$C/settings.json" "$C/settings.local.json")
+for m in "$C"/projects/*/memory; do paths+=("$m"); done
+for p in "${PROJECTS[@]}"; do paths+=("$p/CLAUDE.md" "$p/.claude"); done
+existing=()
+for f in "${paths[@]}"; do [ -e "$f" ] && existing+=("${f#/}"); done
+paths=("${existing[@]}")
+tar -C / --exclude=.claude/skills/synced --exclude=.claude/worktrees -czf "$OUT/backup.tar.gz" "${paths[@]}"
 
 bash "$C/skills/config-audit/check.sh" >"$OUT/check-before.txt" 2>&1
-python3 -I "$C/scripts/extract-user-messages.py" "$OUT/user-messages.md" 7 ||
+python3 -I "$C/scripts/extract-user-messages.py" "$OUT/user-messages.md" 7 "$C" "${PROJECTS[@]}" ||
   echo "# User prompts: extraction failed, see wrapper.log" >"$OUT/user-messages.md"
 for p in "${PROJECTS[@]}"; do
-  git -C "$p" status --porcelain >"$OUT/git-before-$(basename "$p").txt" 2>/dev/null
+  git -C "$p" status --porcelain >"$OUT/git-before-$(slug "$p").txt" 2>/dev/null
 done
 
 {
@@ -77,14 +90,28 @@ done
   done
 } >"$OUT/prompt.md"
 
+# The prompt holds project text and the user's prompts, which could carry
+# instructions; these rules keep such text from editing what this script or a hook runs.
+# A leading // makes a rule path absolute.
+deny=("Edit(/$C/**/hooks/**)" "Edit(/$C/scripts/**)" "Edit(/$C/plugins/**)" "Edit(/$C/**/*.sh)"
+  "Edit(/$C/**/*.py)" "Edit(/$C/settings*.json)")
+for p in "${PROJECTS[@]}"; do
+  deny+=("Edit(/$p/.claude/settings*.json)" "Edit(/$p/.claude/**/hooks/**)" "Edit(/$p/.claude/scripts/**)"
+    "Edit(/$p/**/*.sh)" "Edit(/$p/**/*.py)" "Edit(/$p/.mcp.json)")
+done
+
 cd "$C" || exit 1
 status=0
 "$CLAUDE_BIN" -p "$(cat "$OUT/prompt.md")" \
   --model claude-opus-5-5 \
+  --output-format json \
   ${PROJECTS[@]:+--add-dir "${PROJECTS[@]}"} \
   --allowedTools Read Glob Grep Edit Write \
-  >"$OUT/run.log" 2>&1 || status=$?
+  --disallowedTools "${deny[@]}" \
+  >"$OUT/run.json" 2>"$OUT/run.err" || status=$?
 echo "claude exit status: $status"
+python3 -I -c 'import json, sys; r = json.load(open(sys.argv[1])); print(r.get("result", "")); print("cost_usd:", r.get("total_cost_usd"), file=sys.stderr)' \
+  "$OUT/run.json" >"$OUT/run.log" || echo "run.json could not be read; see run.err"
 
 bash "$C/skills/config-audit/check.sh" >"$OUT/check-after.txt" 2>&1
 
@@ -93,19 +120,22 @@ tmp=$(mktemp -d)
 tar -C "$tmp" -xzf "$OUT/backup.tar.gz"
 : >"$OUT/changes.diff"
 for rel in "${paths[@]}"; do
-  diff -ruN -x synced "$tmp/$rel" "$HOME_DIR/$rel" >>"$OUT/changes.diff"
+  diff -ruN -x synced -x worktrees "$tmp/$rel" "/$rel" >>"$OUT/changes.diff"
 done
 rm -rf "$tmp"
+# Hooks in agent or skill frontmatter cannot be denied by path, so flag any the run added.
+grep -nE '^\+\s*("?hooks"?\s*:|"?command"?\s*:)' "$OUT/changes.diff" >"$OUT/new-hooks.txt" &&
+  echo "warning: the run added hook lines, see new-hooks.txt"
 
 # Project files changed outside its configuration during the run: a broken limit,
 # or another session working at the same time.
 : >"$OUT/outside-config.txt"
 for p in "${PROJECTS[@]}"; do
-  name=$(basename "$p")
+  name=$(slug "$p")
   git -C "$p" status --porcelain 2>/dev/null >"$OUT/git-after-$name.txt"
   comm -13 <(sort "$OUT/git-before-$name.txt") <(sort "$OUT/git-after-$name.txt") |
     grep -v -E '^.. (CLAUDE\.md|\.claude/)' |
-    sed "s|^|$name: |" >>"$OUT/outside-config.txt"
+    awk -v p="$p" '{ print p ": " $0 }' >>"$OUT/outside-config.txt"
 done
 
 touch "$C/.last-config-audit"

@@ -1,3 +1,4 @@
 # Projects the daily config audit reads, one directory per line (~ is expanded).
-# Lines starting with # are ignored.
+# Lines starting with # are ignored. List only projects whose CLAUDE.md and .claude/ you wrote:
+# the unattended run reads them and may follow text planted there.
 # ~/my-project

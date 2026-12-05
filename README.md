@@ -39,3 +39,14 @@ To take only part of the setup, copy single files instead: for example `cp agent
 
 - Fill `~/.claude/audit-projects.txt` with the projects the daily audit should read.
 - Each project keeps its own facts, commands and checks in its own `CLAUDE.md`; the global rules point to them ("the project checks").
+
+## Daily audit
+
+The daily audit is optional: `./install.sh --timer` enables it. The timer (`systemd/claude-config-audit.timer`) runs `scripts/daily-config-audit.sh` at 19:00, which starts one unattended Opus session that edits your config without asking. Read this before enabling it:
+
+- Cost: one Opus session every day. The script writes the session's cost to `~/.claude/audits/<date>/wrapper.log` as `cost_usd:` when the session's output could be read.
+- What it reads: `~/.claude`, and the `CLAUDE.md` and `.claude/` of each project in `~/.claude/audit-projects.txt`, plus your prompts of the last 7 days from sessions in those folders. List only projects whose config you wrote yourself: a file in a cloned repository could carry instructions to the session.
+- What it may edit: it has only Read, Glob, Grep, Edit and Write. Deny rules block edits to `hooks/`, `scripts/`, `plugins/`, `.sh` and `.py` files and `settings*.json` under `~/.claude`, and to `.claude/settings*.json`, `.claude/hooks/`, `.claude/scripts/`, `.sh` and `.py` files and `.mcp.json` in each listed project. Other project files are protected only by the prompt; `outside-config.txt` lists any that changed.
+- What it leaves: `~/.claude/audits/<date>/` holds `report.md`, `changes.diff` (everything the session changed), `backup.tar.gz` (the files before the session) and `new-hooks.txt` if the session added a hook line.
+- Restore: `tar -C / -xzf ~/.claude/audits/<date>/backup.tar.gz` puts the files back as they were before that day's session. It also overwrites your later edits to those files, and it does not remove files the session created.
+- Cleanup: at the start of each run, folders in `~/.claude/audits/` more than 30 days old are deleted. To change the 30, run `systemctl --user edit claude-config-audit.service` and add `Environment=AUDIT_KEEP_DAYS=<days>` under `[Service]`.
