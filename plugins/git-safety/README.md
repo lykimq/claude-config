@@ -19,11 +19,12 @@ Install it with `/plugin install git-safety@checked-work`; it needs `python3` on
 - `git fetch` with `--prune` or `-p`, `--prune-tags` or `-P`, `--force` or `-f`, `--update-head-ok` or `-u`, `--upload-pack`, `--refmap` or a refspec starting with `+` (a refspec with an explicit destination, `src:dst`, asks);
 - `git worktree add -B` and `git worktree remove --force`;
 - `git config` that writes any key (`set`, `unset`, `--add`, `--unset*`, `--replace-all`, `--edit`, a key with a value); reads such as `git config user.name` and `git config --list` pass;
-- `git submodule foreach` whose script holds a denied call; other `foreach` scripts ask;
+- `git submodule foreach` whose command holds a denied call; other `foreach` commands ask;
 - `-c` or `--config-env` before the subcommand (also attached, `-cuser.email=x`) that sets a key changing who commits or which hooks run: `user.*`, `author.*`, `committer.*`, `alias.*`, `include.*`, `includeIf.*`, `core.hooksPath`, `core.worktree`;
-- `-c` or `--config-env` that sets a key making git start a program: `credential.*`, `protocol.*`, `gpg.*`, `pager.*`, `filter.*`, `core.fsmonitor`, `core.sshCommand`, `core.pager`, `core.editor`, `core.gitProxy`, `core.askPass`, `core.alternateRefsCommand`, `sequence.editor`, `diff.external`, `interactive.diffFilter`, or any key ending in `.uploadpack`, `.receivepack`, `.command`, `.driver`, `.textconv`, `.helper` or `.cmd`. Use `git --no-pager` instead of `-c core.pager=cat`;
+- `-c` or `--config-env` that sets a key making git start a program: `credential.*`, `protocol.*`, `gpg.*`, `pager.*`, `filter.*`, `core.fsmonitor`, `core.sshCommand`, `core.pager`, `core.editor`, `core.gitProxy`, `core.askPass`, `core.alternateRefsCommand`, `sequence.editor`, `diff.external`, `interactive.diffFilter`, `uploadpack.packObjectsHook`, or any key ending in `.uploadpack`, `.receivepack`, `.command`, `.driver`, `.textconv`, `.helper` or `.cmd`. Use `git --no-pager` instead of `-c core.pager=cat`;
+- `-c` or `--config-env` that sets `gc.pruneExpire`, `gc.reflogExpire*`, `gc.worktreePruneExpire`, `gc.rerere*` or `maintenance.*`, since the auto gc an allowed `git commit` runs could then prune unreachable commits (`-c gc.auto=0` passes);
 - `--exec-path=<dir>`, `--git-dir` and `--work-tree` before the subcommand;
-- `GIT_AUTHOR_*`, `GIT_COMMITTER_*`, `GIT_CONFIG*`, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_EXEC_PATH`, `GIT_EXTERNAL_DIFF`, `GIT_SSH*`, `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_ASKPASS` or `GIT_PAGER` set (`=` or `+=`) before a command or after a launcher (`env`, `sudo`, `timeout 5 env`), or named with `export`, `declare`, `local` and the like;
+- `GIT_AUTHOR_*`, `GIT_COMMITTER_*`, `GIT_CONFIG*`, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_EXEC_PATH`, `GIT_EXTERNAL_DIFF`, `GIT_SSH*`, `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_ASKPASS`, `GIT_PAGER`, `GIT_PROXY_COMMAND`, `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES` set (`=` or `+=`) before a command or after a launcher (`env`, `sudo`, `timeout 5 env`), or named with `export`, `declare`, `local` and the like; `PAGER`, `EDITOR` or `VISUAL` set for a git call (`PAGER=cat journalctl` passes);
 - `gh pr merge`, `create` (or `new`) and `update-branch`, `gh repo delete`, `archive`, `rename`, `sync` and `edit`, `gh release create` (or `new`), `delete`, `edit` and `upload`, and `gh api` with any method but GET (fields without `-X GET` make it POST) or with `--input`; `gh api graphql`, which always sends POST, asks;
 - `git add`, `git commit` or `git rm` with a path that is any of:
   - one that covers a whole tree once normalised (`.`, `./`, `*`, `./*`, `/`, `..`, `../..`, `src/..`, `../repo` from inside `repo`);
@@ -45,12 +46,13 @@ It finds the call and the option in any position:
 - inside `$(...)`, backticks (nested ones too), `<(...)`, `>(...)` and `eval`;
 - in a script given to a shell with `-c`, as a heredoc or as a here-string (`bash -euo pipefail -c '...'`, `bash <<'EOF'`, `bash <<< '...'`, `fish -c`, `script -c`);
 - with the shell or `eval` after `VAR=1` or a shell keyword (`KEYWORDS` in the hook: `do`, `then`, `if`, `{`, `coproc` ...), or as the first shell or `eval` after a launcher (`WRAPPERS`: `sudo`, `env`, `xargs`, `timeout`, `find`, `uv`, `uvx`, `setsid` ...);
+- in the script of `env -S '...'` and `flock <lock> -c '...'` (also `-iS`, `--split-string=`, `--command=`, and after another launcher);
 - in bundled short options (`-nm`, `-am`) and in long options shortened to a prefix of at least 4 characters counting the two dashes (`--am`).
 
 Three more rules decide what counts as a call:
 
 - Heredoc bodies: any other heredoc body (the lines between `<<EOF` and `EOF`) is not read as commands, so a commit message may name these commands; with an unquoted `<<EOF` its `$(...)` and backticks are still checked, since the shell runs them.
-- Words, not meaning: the hook reads words, not what git will do, so `echo git push` is denied too. A relative path such as `vendor/git` is a folder, not git; `./git`, `~/bin/git` and `$HOME/bin/git` are git.
+- Words, not meaning: the hook reads words, not what git will do, so `echo git push` is denied too. A relative path such as `vendor/git` in an argument is a folder, not git; as the program (`tools/git push`), and anywhere as `./git`, `../bin/git`, `~/bin/git` or `$HOME/bin/git`, it is git. A program named by a substitution (`$(command -v git) push`) asks.
 - Asking: an unknown call asks only when `git` or `gh` is the command's program. That includes the program after launchers, their options and values, and `VAR=x` words (`timeout -s KILL 5 git x`, `sudo -u root git x`, `env LC_ALL=C git x`, `uv run git x`). So `grep -rn git docs` and `uv run pytest -k git` run without a prompt.
 
 ## Asked

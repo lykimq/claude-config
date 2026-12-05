@@ -7,6 +7,7 @@ import json
 import os
 import posixpath
 import re
+import shlex
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -27,13 +28,15 @@ ALWAYS_DENIED = {
     "update-ref", "symbolic-ref", "filter-branch", "filter-repo", "replace", "prune", "gc",
     "repack", "maintenance", "clean", "checkout", "notes",
 }  # fmt: skip
-# `-c` keys that change who commits, which hooks run, or what program git starts (names ignore case).
+# `-c` keys that change who commits, which hooks run, what program git starts, or
+# when auto gc prunes (`gc.pruneExpire`); names ignore case.
 GUARDED_KEYS = (
     "core.hookspath", "core.worktree", "core.fsmonitor", "core.sshcommand", "core.pager",
     "core.editor", "core.gitproxy", "sequence.editor", "diff.external", "credential.",
     "protocol.", "gpg.", "pager.", "filter.", "user.", "author.", "committer.", "alias.",
     "include.", "includeif.", "interactive.difffilter", "core.askpass",
-    "core.alternaterefscommand",
+    "core.alternaterefscommand", "uploadpack.packobjectshook", "gc.pruneexpire",
+    "gc.reflogexpire", "gc.worktreepruneexpire", "gc.rerere", "maintenance.",
 )  # fmt: skip
 # Endings of per-name keys that run a program: `remote.origin.uploadpack`, `diff.x.command`.
 GUARDED_KEY_ENDS = (
@@ -48,9 +51,12 @@ GUARDED_KEY_ENDS = (
 GUARDED_ENV = re.compile(
     r"(GIT_AUTHOR_\w*|GIT_COMMITTER_\w*|GIT_CONFIG\w*|GIT_DIR|GIT_WORK_TREE|GIT_INDEX_FILE"
     + r"|GIT_EXEC_PATH|GIT_EXTERNAL_DIFF|GIT_SSH\w*|GIT_EDITOR|GIT_SEQUENCE_EDITOR"
-    + r"|GIT_ASKPASS|GIT_PAGER)(\+?=.*)?",
+    + r"|GIT_ASKPASS|GIT_PAGER|GIT_PROXY_COMMAND|GIT_COMMON_DIR|GIT_OBJECT_DIRECTORY"
+    + r"|GIT_ALTERNATE_OBJECT_DIRECTORIES)(\+?=.*)?",
     re.DOTALL,
 )
+# Programs git falls back to; denied only when set for a git call (`PAGER=cat journalctl`).
+FALLBACK_ENV = re.compile(r"(PAGER|EDITOR|VISUAL)\+?=.*", re.DOTALL)
 # Words between a launcher and its program: `timeout 5`, `uv run`, `taskset 0x1`.
 LAUNCHER_ARG = re.compile(r"-.*|\d+(\.\d+)?[smhd]?|0x[0-9a-fA-F]+|run|exec", re.DOTALL)
 # Builtins whose arguments set shell variables, with or without a value.
@@ -73,6 +79,8 @@ WRAPPERS = {
     "exec", "stdbuf", "uv", "uvx", "find", "parallel", "flock", "watch", "setsid",
     "taskset", "chrt",
 }  # fmt: skip
+# Launcher options whose value is a shell script.
+SCRIPT_OPTIONS = {"env": ("S", "--split-string"), "flock": ("c", "--command")}
 # Words that may come before a command's program.
 KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{", "coproc"}
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*\+?=.*", re.DOTALL)
@@ -336,7 +344,11 @@ def check_submodule(_sub: str, args: list[str], cwd: str) -> Verdict | None:
     if action in ("status", "summary"):
         return None
     if action == "foreach":
-        script = " ".join(args[args.index("foreach") + 1 :])
+        # One word is shell text; several are a command and its arguments.
+        words = args[args.index("foreach") + 1 :]
+        while words and words[0].startswith("-"):  # `--recursive`, `-q`, `--`
+            words = words[1:]
+        script = words[0] if len(words) == 1 else shlex.join(words)
         inner = check(script, cwd)
         if inner and inner[0] == "deny":
             return inner
@@ -478,8 +490,13 @@ def check_assignments(words: list[str]) -> Verdict | None:
     # `VAR=x` before the program or after a launcher (`timeout 5 env VAR=x`, `sudo VAR=x`).
     # Only words before the launched program: `find . -name GIT_DIR=x` sets nothing.
     assigned = words[:k]
+    launched = launched_index(words)
     if k < len(words) and basename(words[k]) in WRAPPERS:
-        assigned += words[k + 1 : launched_index(words)]
+        assigned += words[k + 1 : launched]
+    if launched < len(words) and tool_name(words[launched]) == "git":
+        fallback = next((w for w in assigned if FALLBACK_ENV.fullmatch(w)), None)
+        if fallback:
+            return deny(f"{fallback.split('=', 1)[0].rstrip('+')} for a git call")
     # `export VAR` names a variable without a value.
     named = words[k + 1 :] if k < len(words) and words[k] in DECLARE else []
     for word in assigned + named:
@@ -747,11 +764,39 @@ def nested_scripts(words: list[str], stdin: str | None) -> list[str]:
         return []
     if basename(words[0]) not in WRAPPERS:
         return runs(program_name(words[0]), words[1:], stdin, is_program=True)
+    script = launcher_script(words)
+    if script is not None:
+        return [script]
     # A wrapper's own options and values come first: take the first shell or eval after it.
     for at, word in enumerate(words[1:], 1):
         if program_name(word) in SHELLS or word == "eval":
             return runs(program_name(word), words[at + 1 :], stdin, is_program=False)
     return []
+
+
+def launcher_script(words: list[str]) -> str | None:
+    """The script of `env -S '...'` or `flock <lock> -c '...'`, in any launcher of a chain."""
+    wrapper = ""
+    for at, word in enumerate(words):
+        if tool_name(word) in ("git", "gh"):  # `env git log -S x`: -S is git's
+            return None
+        if basename(word) in WRAPPERS:
+            wrapper = basename(word)
+            continue
+        letter, long = SCRIPT_OPTIONS.get(wrapper, ("", ""))
+        following = words[at + 1] if at + 1 < len(words) else ""
+        if letter and (word == long or word.startswith(long + "=")):
+            return word.split("=", 1)[1] if "=" in word else following
+        if letter and re.fullmatch(r"-[A-Za-z].*", word, re.DOTALL) and letter in word:
+            rest = word[word.index(letter) + 1 :]  # `-S'...'`, `-iS '...'`
+            return rest or following
+    return None
+
+
+def tool_name(word: str) -> str:
+    """Like program_name, but `./git`, `../bin/git`, `~/bin/git` and `$HOME/bin/git` are git."""
+    rooted = word.startswith(("./", "../", "~", "$"))
+    return basename(word) if rooted else program_name(word)
 
 
 def program_name(word: str) -> str:
@@ -802,7 +847,7 @@ def launched_index(words: list[str]) -> int:
                 if (
                     re.fullmatch(r"-[A-Za-z]", word)
                     and not value.startswith("-")
-                    and program_name(value) not in ("git", "gh")
+                    and tool_name(value) not in ("git", "gh")
                     and basename(value) not in WRAPPERS
                 ):
                     k += 1
@@ -816,9 +861,12 @@ def tool_calls(words: list[str], cwd: str) -> list[Verdict]:
     program = launched_index(words)
     verdicts: list[Verdict] = []
     for i, word in enumerate(words):
-        # `vendor/git` is a folder, not git; `./git`, `~/bin/git` and `$HOME/bin/git` are git.
-        rooted = word.startswith(("./", "~", "$"))
-        name = basename(word) if rooted else program_name(word)
+        # `$(command -v git) push`, `$(printf gi)t push`; `"$(pwd)/x.sh"` names its file.
+        if i == program and SUBSTITUTED in basename(word):
+            verdicts.append(ask("a program named by a substitution"))
+            continue
+        # As the program, any path to git runs it (`tools/git push`).
+        name = basename(word) if i == program else tool_name(word)
         if name == "git":
             verdict = check_git_call(words[i + 1 :], cwd)
         elif name == "gh":

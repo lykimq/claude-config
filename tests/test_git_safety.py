@@ -147,6 +147,19 @@ DENIED = [
     "git --git-dir=/other/.git commit -m x",
     "git submodule foreach 'git push origin main'",
     "gh pr new",
+    "tools/git push",
+    "../bin/git reset --hard",
+    "flock /tmp/l -c 'git push origin main'",
+    "env -S 'git push'",
+    "git -c gc.pruneExpire=now commit -m x",
+    "git -c uploadpack.packObjectsHook=x fetch ../other",
+    "GIT_COMMON_DIR=/other/.git git commit -m x",
+    "PAGER='git push' git log",
+    "timeout 5 env -S 'git push'",
+    "env -iS 'git push'",
+    "env --split-string='git push'",
+    "flock --command='git push' l",
+    "git submodule foreach --recursive 'git push --force'",
 ]
 
 ALLOWED = [
@@ -216,6 +229,11 @@ ALLOWED = [
     "make -C vendor/git clean",
     "env -u GIT_DIR make",
     "git reflog -n 5",
+    "PAGER=cat journalctl -n 5",
+    "export EDITOR=vim",
+    "git -c gc.auto=0 commit -m x",
+    "env LC_ALL=C git log -S 'git push'",
+    'bash "$(pwd)/scripts/check.sh"',
     "git reflog HEAD",
     "gh release download v1",
     "find . -name GIT_DIR=x",
@@ -250,6 +268,10 @@ ASKED = [
     "timeout -s KILL 5 git frob",
     "timeout 1.5 git frob",
     "git submodule foreach 'echo hi'",
+    "env -i ./git myalias",
+    "$(command -v git) push",
+    'git submodule foreach git commit -m "it\'s ok"',
+    "$(printf gi)t push",
 ]
 
 
