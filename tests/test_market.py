@@ -24,7 +24,7 @@ LEFTOVER = re.compile(
 )
 
 
-@pytest.mark.parametrize("listing", LISTINGS, ids=[l.name for l in LISTINGS])
+@pytest.mark.parametrize("listing", LISTINGS, ids=[item.name for item in LISTINGS])
 def test_listing_has_one_skill_file_per_skill_and_no_plugin_text(listing) -> None:
     files = build_market.build_listing(listing)
     skill_files = [name for name in files if name.endswith("/SKILL.md")]
@@ -41,7 +41,37 @@ def test_listing_has_one_skill_file_per_skill_and_no_plugin_text(listing) -> Non
         )
 
 
+@pytest.mark.parametrize("listing", LISTINGS, ids=[item.name for item in LISTINGS])
+def test_listing_names_no_slash_command_it_does_not_hold(listing) -> None:
+    held = {ref.split(":")[1] for ref in listing.skills}
+    sold = {ref.split(":")[1] for item in LISTINGS for ref in item.skills}
+    for name, data in build_market.build_listing(listing).items():
+        for command in re.findall(r"(?<![\w/`.-])/([a-z][a-z-]+)", data.decode()):
+            assert command not in sold - held, (
+                f"{name} points at /{command}, not in {listing.name}"
+            )
+
+
+def test_copied_skill_brings_the_files_it_names() -> None:
+    files = build_market.build_listing(
+        next(item for item in LISTINGS if item.name == "verify-before-handoff")
+    )
+    guide = "verify-change/references/doc-style/doc-style.md"
+    assert guide in files
+    assert "verify-change/references/doc-style/results.md" in files
+
+
 def test_missing_agent_stops_the_build_and_names_it() -> None:
     without_agents = build_market.Listing("broken", ("verify:speedup",), ())
     with pytest.raises(SystemExit, match="perf-auditor"):
         build_market.build_listing(without_agents)
+
+
+def test_plugin_only_markers_out_of_order_are_reported() -> None:
+    problems: list[str] = []
+    skill_dir = build_market.PLUGINS / "verify" / "skills" / "speedup"
+    build = build_market.SkillBuild(LISTINGS[0], skill_dir, problems)
+    build.drop_plugin_only(
+        "a <!-- /plugin-only --> b <!-- plugin-only --> c", skill_dir / "SKILL.md", 1
+    )
+    assert any("no partner" in problem for problem in problems), problems

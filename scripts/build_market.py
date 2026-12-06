@@ -19,10 +19,9 @@ FIXED_TIME = (2026, 1, 1, 0, 0, 0)
 
 PLUGIN_NAMES = "auditors|verify|docs|research|delegate|config-audit|interview-me|git-safety|comment-limit"
 REF = re.compile(rf"(?<![\w-])(/?)({PLUGIN_NAMES}):([a-z][a-z-]*)")
-PLUGIN_ONLY = re.compile(
-    r"^<!-- plugin-only -->\n.*?^<!-- /plugin-only -->\n|<!-- plugin-only -->.*?<!-- /plugin-only -->",
-    re.DOTALL | re.MULTILINE,
-)
+PLUGIN_ONLY_OPEN = "<!-- plugin-only -->"
+PLUGIN_ONLY_CLOSE = "<!-- /plugin-only -->"
+PLUGIN_ONLY = re.compile(f"{PLUGIN_ONLY_OPEN}.*?{PLUGIN_ONLY_CLOSE}", re.DOTALL)
 ROOT_PATH = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/skills/([a-z-]+)/([\w./-]+)")
 FORBIDDEN = re.compile(
     r"\$\{CLAUDE_[A-Z_]+\}|~/\.claude|(?<!Gradle )(?<!-)\b[Pp]lugins?\b|\b[Hh]ooks?\b|delegation-consent"
@@ -78,7 +77,6 @@ LISTINGS = (
         ),
     ),
 )
-SOLD_SKILLS = {skill for listing in LISTINGS for skill in listing.skills}
 
 
 def split_frontmatter(text: str, source: Path) -> tuple[dict[str, str], str]:
@@ -119,90 +117,143 @@ class SkillBuild:
         self.files: dict[str, bytes] = {}
         self.agents: set[str] = set()
 
-    def problem(self, source: Path, text: str, offset: int, message: str) -> None:
-        self.problems.append(
-            f"{source.relative_to(REPO)}:{line_of(text, offset)}: {message}"
-        )
+    def problem(
+        self, source: Path, text: str, offset: int, message: str, first_line: int
+    ) -> None:
+        line = line_of(text, offset) + first_line - 1
+        self.problems.append(f"{source.relative_to(REPO)}:{line}: {message}")
 
-    def rewrite(self, text: str, source: Path) -> str:
-        text = PLUGIN_ONLY.sub("", text)
-        plugin = source.relative_to(PLUGINS).parts[0]
+    def read_shippable(self, path: Path) -> str | None:
+        rel = path.relative_to(REPO)
+        if path.suffix == ".sh" or "timer" in path.relative_to(PLUGINS).parts:
+            self.problems.append(f"{rel}: scripts and timers do not ship in a listing")
+            return None
+        try:
+            return path.read_text()
+        except UnicodeDecodeError:
+            self.problems.append(f"{rel}: not UTF-8 text")
+            return None
 
-        def swap_ref(match: re.Match[str]) -> str:
-            slash, ref_plugin, name = match.groups()
-            ref = f"{ref_plugin}:{name}"
-            if ref in SOLD_SKILLS:
-                return f"{slash}{name}"
-            if ref in self.listing.agents:
-                self.agents.add(ref)
-                return name
-            self.problem(
-                source, text, match.start(), f"{match.group(0)!r} is not in a listing"
-            )
-            return match.group(0)
-
-        def swap_path(match: re.Match[str]) -> str:
-            skill, rel = match.groups()
-            if f"{plugin}:{skill}" in self.listing.skills:
-                return f"../{skill}/{rel}"
-            target = PLUGINS / plugin / "skills" / skill / rel
-            if not target.is_file():
+    def drop_plugin_only(self, text: str, source: Path, first_line: int) -> str:
+        is_open = False
+        for marker in re.finditer(f"{PLUGIN_ONLY_OPEN}|{PLUGIN_ONLY_CLOSE}", text):
+            if (marker.group(0) == PLUGIN_ONLY_OPEN) == is_open:
+                message = f"{marker.group(0)!r} is nested or has no partner"
+                self.problem(source, text, marker.start(), message, first_line)
+                break
+            is_open = not is_open
+        else:
+            if is_open:
                 self.problem(
-                    source,
-                    text,
-                    match.start(),
-                    f"{match.group(0)!r} points at a missing file",
+                    source, text, len(text), "plugin-only is never closed", first_line
                 )
-                return match.group(0)
-            # A nested SKILL.md would make the marketplace count an extra skill in the pack.
-            shared = (
-                f"references/{skill}.md"
-                if target.name == "SKILL.md"
-                else f"references/{target.name}"
-            )
-            if shared not in self.files:
-                self.files[shared] = b""
-                self.files[shared] = self.rewrite(target.read_text(), target).encode()
-            return shared
+        # Keep the newlines so the line numbers in problem messages stay true.
+        return PLUGIN_ONLY.sub(lambda m: "\n" * m.group(0).count("\n"), text)
 
-        text = ROOT_PATH.sub(swap_path, text)
-        text = REF.sub(swap_ref, text)
+    def rewrite(self, text: str, source: Path, first_line: int = 1) -> str:
+        text = self.drop_plugin_only(text, source, first_line)
+        plugin = source.relative_to(PLUGINS).parts[0]
+        before = text
+        text = ROOT_PATH.sub(
+            lambda m: self.swap_path(m, plugin, source, before, first_line), before
+        )
+        before = text
+        text = REF.sub(lambda m: self.swap_ref(m, source, before, first_line), before)
         for found in FORBIDDEN.finditer(text):
             self.problem(
                 source,
                 text,
                 found.start(),
                 f"{found.group(0)!r} exists only on the author's machine or in a plugin",
+                first_line,
             )
         return text
 
+    def swap_ref(
+        self, match: re.Match[str], source: Path, text: str, first_line: int
+    ) -> str:
+        slash, ref_plugin, name = match.groups()
+        ref = f"{ref_plugin}:{name}"
+        if ref in self.listing.skills:
+            return f"{slash}{name}"
+        if ref in self.listing.agents:
+            self.agents.add(ref)
+            return name
+        message = f"{match.group(0)!r} is a skill or agent that this ZIP does not hold"
+        self.problem(source, text, match.start(), message, first_line)
+        return match.group(0)
+
+    def swap_path(
+        self,
+        match: re.Match[str],
+        plugin: str,
+        source: Path,
+        text: str,
+        first_line: int,
+    ) -> str:
+        skill, rel = match.groups()
+        if f"{plugin}:{skill}" in self.listing.skills:
+            return f"../{skill}/{rel}"
+        target = PLUGINS / plugin / "skills" / skill / rel
+        if not target.is_file():
+            message = f"{match.group(0)!r} points at a missing file"
+            self.problem(source, text, match.start(), message, first_line)
+            return match.group(0)
+        return self.copy_shared(plugin, skill, rel)
+
+    def copy_shared(self, plugin: str, skill: str, rel: str) -> str:
+        """Copy a file of a skill outside the listing into references/, and return its path."""
+        skill_root = PLUGINS / plugin / "skills" / skill
+        target = skill_root / rel
+        is_guide = target.name == "SKILL.md"
+        # A nested SKILL.md would make the marketplace count an extra skill in the pack.
+        shared = (
+            f"references/{skill}/{skill}.md"
+            if is_guide
+            else f"references/{skill}/{rel}"
+        )
+        if shared in self.files:
+            return shared
+        self.files[shared] = b""
+        text = self.read_shippable(target)
+        if text is not None:
+            first_line = 1
+            if is_guide:
+                _, body = split_frontmatter(text, target)
+                first_line = text.count("\n", 0, len(text) - len(body)) + 1
+                text = body
+                for sibling in sorted(skill_root.rglob("*")):
+                    if sibling.name == "SKILL.md" and sibling != target:
+                        self.problems.append(
+                            f"{sibling.relative_to(REPO)}: a second SKILL.md would count as an extra skill"
+                        )
+                    elif sibling.is_file() and sibling != target:
+                        _ = self.copy_shared(
+                            plugin, skill, str(sibling.relative_to(skill_root))
+                        )
+            self.files[shared] = self.rewrite(text, target, first_line).encode()
+        return shared
+
     def add_agent(self, ref: str) -> None:
         source = agent_file(ref)
-        fields, body = split_frontmatter(source.read_text(), source)
-        tools = fields.get("tools", "")
-        if not tools:
-            self.problems.append(
-                f"{source.relative_to(REPO)}: no 'tools' line, so the brief cannot state what the agent may use"
-            )
-        brief = f"# {fields['name']}\n\nAllowed tools: {tools}\n\n{self.rewrite(body, source).lstrip()}"
+        text = source.read_text()
+        fields, body = split_frontmatter(text, source)
+        for key in ("name", "tools"):
+            if not fields.get(key):
+                self.problems.append(
+                    f"{source.relative_to(REPO)}: no {key!r} line in the frontmatter"
+                )
+        first_line = text.count("\n", 0, len(text) - len(body)) + 1
+        rewritten = self.rewrite(body, source, first_line).lstrip()
+        brief = f"# {fields.get('name', ref)}\n\nAllowed tools: {fields.get('tools', '')}\n\n{rewritten}"
         self.files[f"references/agents/{ref.split(':')[1]}.md"] = brief.encode()
 
     def build(self) -> dict[str, bytes]:
         for path in sorted(self.source_dir.rglob("*")):
-            if not path.is_file():
-                continue
-            rel = path.relative_to(self.source_dir)
-            if path.suffix == ".sh" or "timer" in rel.parts:
-                self.problems.append(
-                    f"{path.relative_to(REPO)}: scripts and timers do not ship in a listing"
-                )
-                continue
-            try:
-                text = path.read_text()
-            except UnicodeDecodeError:
-                self.problems.append(f"{path.relative_to(REPO)}: not UTF-8 text")
-                continue
-            self.files[str(rel)] = self.rewrite(text, path).encode()
+            text = self.read_shippable(path) if path.is_file() else None
+            if text is not None:
+                rel = str(path.relative_to(self.source_dir))
+                self.files[rel] = self.rewrite(text, path).encode()
         added: set[str] = set()
         while self.agents - added:
             ref = min(self.agents - added)
@@ -227,7 +278,8 @@ def build_listing(listing: Listing) -> dict[str, bytes]:
         files.update(SkillBuild(listing, source_dir, problems).build())
     if problems:
         raise SystemExit(
-            f"listing {listing.name!r} cannot be built:\n  " + "\n  ".join(problems)
+            f"listing {listing.name!r} cannot be built:\n  "
+            + "\n  ".join(dict.fromkeys(problems))
         )
     if len(files) > MAX_FILES:
         raise SystemExit(

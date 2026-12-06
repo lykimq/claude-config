@@ -1,6 +1,6 @@
 ---
 name: verify-change
-description: Runs the checks every code change gets before hand-off - project checks, simplification, tests that fail without the change, a correctness review of the final diff, and, by what the change touches, invariants, performance, security, a real run and docs checks. Use at the end of every task that changed code, before committing. Not for a whole-repository audit (use /auditors:audit).
+description: Runs the checks every code change gets before hand-off - project checks, simplification, tests that fail without the change, a correctness review of the final diff, and, by what the change touches, invariants, performance, security, a real run and docs checks. Use at the end of every task that changed code, before committing. Not for a whole-repository audit (use the audit skill).
 argument-hint: "[base ref, default HEAD]"
 ---
 

@@ -196,27 +196,32 @@ A skill marketplace such as agensi.io takes skills but not plugins, hooks or age
 python3 scripts/build_market.py [listing ...]
 ```
 
-With no argument it builds all four listings, and it prints each ZIP path with its file count.
+With no argument it builds all four listings in order, and it prints each ZIP path with its file count. A listing with a problem writes no ZIP; the listings built before it stay in `dist/`.
 
 The build changes the text to fit a ZIP:
 
-- Each agent a skill calls becomes a brief (the agent's prompt, as a file) in that skill's `references/agents/`, with its tool list written as an "Allowed tools" line, since a brief cannot enforce it. The skill's `SKILL.md` gets a short "Subagent briefs" section that says how to use them.
+- Each agent that a skill's text names as `plugin:name` becomes a brief (the agent's prompt, as a file) in that skill's `references/agents/`, and so does an agent named inside a brief, with its tool list written as an "Allowed tools" line, since a brief cannot enforce it. The skill's `SKILL.md` gets a short "Subagent briefs" section that says how to use them.
 - A `plugin:name` reference to a skill or agent in a listing becomes the bare name, so `docs:doc-style` reads `doc-style`.
-- A `${CLAUDE_PLUGIN_ROOT}` path into a skill of the same listing becomes `../<skill>/...`; a path into a skill outside it copies that file into `references/`.
+- A `${CLAUDE_PLUGIN_ROOT}` path into a skill of the same listing becomes `../<skill>/...`; a path into a skill outside it copies that file into `references/<skill>/`, with the rest of that skill's files too when the path names its `SKILL.md`.
 - Text that only makes sense inside a plugin sits between `<!-- plugin-only -->` and `<!-- /plugin-only -->`, which the plugin keeps and the ZIP drops.
 
-The build lists every problem it finds and stops when:
+The build lists every problem it finds in a listing, then stops, when:
 
-- a skill refers to an agent or skill that is in no listing, or a path points at a missing file;
+- a skill refers to a skill or agent that is not in this listing's skills or agents, or a path points at a missing file;
+- a copied skill holds a second `SKILL.md`, which the marketplace would count as an extra skill;
+- a `plugin-only` marker has no partner, or an agent has no `name` or `tools` line;
 - text outside `plugin-only` markers mentions a plugin, a hook, `~/.claude`, `delegation-consent` or a `${CLAUDE_...}` variable;
-- a file is a `.sh` script, sits in a `timer` folder or is not UTF-8 text, or an agent has no `tools` line;
+- a file is a `.sh` script, sits in a `timer` folder or is not UTF-8 text;
 - a listing passes 100 files or 5 MB.
+
+It stops at once, without a list, for a `SKILL.md` or agent file with no frontmatter, a listed skill with no `SKILL.md`, or an unknown listing name.
 
 `delegate` and `config-audit` are not built: they rely on a hook, scripts and a timer.
 
 ## Requirements
 
 - Claude Code, `git` and `python3`.
+- `verify` lists `auditors` in `dependencies`. Claude Code 2.1.337 installs `auditors` with it; I did not test older versions, so on one, install `auditors` yourself first.
 - `jq` and `notify-send` for the notification hooks in the starter `settings.json` (Linux). On another OS, change or remove them.
 - `delegate`: your own signed-in `agy`, `codex` or `vibe`, on the `PATH` of non-interactive shells; their use is billed to those accounts. A run sends HEAD, your uncommitted changes and every untracked file that git does not ignore to Google, OpenAI or Mistral, so a secrets file missing from `.gitignore` is sent too, and `codex` and `agy` may read other files your account can read. A hook asks before each run unless `~/.claude/delegation-consent` exists; it does not catch a command that builds the script's name from parts. `plugins/delegate/skills/delegate/delegate.sh` ships example model names; replace each with a model your account offers, in a private fork.
 - `config-audit` timer: Linux with systemd. It runs one unattended Opus session a week that edits `~/.claude` and the projects you list, and reads their prompts since the previous run (at least 7 days), so list only projects whose config you wrote. It needs `permissions.defaultMode` set to `auto` or an allow rule to write its report; read [its README](plugins/config-audit/README.md) first.

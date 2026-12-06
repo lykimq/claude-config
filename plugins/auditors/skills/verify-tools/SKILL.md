@@ -1,11 +1,11 @@
 ---
 name: verify-tools
-description: The one list of tools per language (Python, Rust, OCaml, Kotlin) for profiling, benchmarks, property tests, proofs, mutation testing, dead code, coverage, fuzzing and size, with the rules for using them. Use when choosing such a tool, for example in /verify:speedup, /verify:shrink, /verify:harden or a performance or test audit.
+description: The one list of tools per language (Python, Rust, OCaml, Kotlin) for profiling, benchmarks, property tests, proofs, mutation testing, dead code, coverage, fuzzing and size, with the rules for using them. Use when choosing such a tool, for example when speeding up, shrinking or hardening code, or in a performance or test audit.
 ---
 
 # Tools for speed, size and test strength
 
-Used by `/verify:speedup`, `/verify:shrink`, `/verify:harden`, `/verify:verify-change`, and the agents `perf-auditor`, `invariant-finder`, `code-auditor` and `test-auditor`<!-- plugin-only --> of this plugin<!-- /plugin-only -->. This is the one list of these tools; other files point here.
+Used by the speedup, shrink, harden and verify-change skills, and the agents `perf-auditor`, `invariant-finder`, `code-auditor` and `test-auditor`<!-- plugin-only --> of this plugin<!-- /plugin-only -->. This is the one list of these tools; other files point here.
 
 | Job | Python | Rust | OCaml | Kotlin (Android) |
 | :--- | :--- | :--- | :--- | :--- |
