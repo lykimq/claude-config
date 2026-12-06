@@ -17,11 +17,19 @@ MAX_FILES = 100
 MAX_BYTES = 5 * 1024 * 1024
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
 
-PLUGIN_NAMES = "|".join(sorted(p.name for p in PLUGINS.iterdir() if p.is_dir()))
+PLUGIN_NAMES = "|".join(
+    sorted(
+        re.escape(m.parent.parent.name)
+        for m in PLUGINS.glob("*/.claude-plugin/plugin.json")
+    )
+)
 REF = re.compile(rf"(?<![\w-])(/?)({PLUGIN_NAMES}):([a-z][a-z-]*)")
 PLUGIN_ONLY_OPEN = "<!-- plugin-only -->"
 PLUGIN_ONLY_CLOSE = "<!-- /plugin-only -->"
-PLUGIN_ONLY = re.compile(f"{PLUGIN_ONLY_OPEN}.*?{PLUGIN_ONLY_CLOSE}", re.DOTALL)
+# The body may not hold another opener, so a nested block leaves its first opener unpaired.
+PLUGIN_ONLY = re.compile(
+    f"{PLUGIN_ONLY_OPEN}(?:(?!{PLUGIN_ONLY_OPEN}).)*?{PLUGIN_ONLY_CLOSE}", re.DOTALL
+)
 ROOT_PATH = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/skills/([a-z-]+)/([\w./-]+)")
 FORBIDDEN = re.compile(
     r"\$\{CLAUDE_[A-Z_]+\}|~/\.claude|(?<!Gradle )(?<!-)\b[Pp]lugins?\b|\b[Hh]ooks?\b|delegation-consent"

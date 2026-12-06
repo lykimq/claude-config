@@ -1,5 +1,6 @@
 """The marketplace ZIPs hold only what a skill listing may carry, and a missing agent stops the build."""
 
+import functools
 import importlib.util
 import re
 import sys
@@ -17,19 +18,22 @@ sys.modules["build_market"] = build_market
 spec.loader.exec_module(build_market)
 
 LISTINGS = build_market.LISTINGS
-BUILT = {listing.name: build_market.build_listing(listing) for listing in LISTINGS}
+built = functools.cache(
+    lambda name: build_market.build_listing(next(i for i in LISTINGS if i.name == name))
+)
 GLUED_SENTENCES = re.compile(r"[a-z`)]\.[A-Z][a-z]")
 NAMES = [item.name for item in LISTINGS]
 
 
 @pytest.mark.parametrize("listing", LISTINGS, ids=NAMES)
 def test_listing_has_one_skill_file_per_skill_and_no_glued_sentences(listing) -> None:
-    files = BUILT[listing.name]
+    files = built(listing.name)
     skill_files = [name for name in files if name.endswith("/SKILL.md")]
     assert len(skill_files) == len(listing.skills), (
         f"{listing.name}: SKILL.md files {skill_files}"
     )
     for name, data in files.items():
+        assert b"plugin-only" not in data, f"{name} still holds a plugin-only marker"
         glued = GLUED_SENTENCES.search(data.decode())
         assert glued is None, (
             f"{name} has two sentences run together: {glued.group(0)!r}"
@@ -40,7 +44,7 @@ def test_listing_has_one_skill_file_per_skill_and_no_glued_sentences(listing) ->
 def test_listing_names_no_slash_command_it_does_not_hold(listing) -> None:
     held = {build_market.split_ref(ref)[1] for ref in listing.skills}
     sold = {build_market.split_ref(ref)[1] for item in LISTINGS for ref in item.skills}
-    for name, data in BUILT[listing.name].items():
+    for name, data in built(listing.name).items():
         for command in re.findall(r"(?<![\w/`.-])/([a-z][a-z-]+)", data.decode()):
             assert command not in sold - held, (
                 f"{name} points at /{command}, not in {listing.name}"
@@ -48,18 +52,25 @@ def test_listing_names_no_slash_command_it_does_not_hold(listing) -> None:
 
 
 def test_copied_skill_brings_the_files_it_names() -> None:
-    files = BUILT["verify-before-handoff"]
+    files = built("verify-before-handoff")
     assert "verify-change/references/doc-style/doc-style.md" in files
     assert "verify-change/references/doc-style/results.md" in files
 
 
-def test_plugin_only_markers_out_of_order_are_reported() -> None:
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a <!-- /plugin-only --> b <!-- plugin-only --> c",
+        "a <!-- plugin-only --> b <!-- plugin-only --> c <!-- /plugin-only --> d",
+        "a <!-- plugin-only --> b",
+    ],
+    ids=["out-of-order", "nested", "never-closed"],
+)
+def test_plugin_only_markers_that_do_not_pair_are_reported(text: str) -> None:
     problems: list[str] = []
     skill_dir = build_market.PLUGINS / "verify" / "skills" / "speedup"
     build = build_market.SkillBuild(LISTINGS[0], skill_dir, problems)
-    build.drop_plugin_only(
-        "a <!-- /plugin-only --> b <!-- plugin-only --> c", skill_dir / "SKILL.md"
-    )
+    build.drop_plugin_only(text, skill_dir / "SKILL.md")
     assert any("no partner" in problem for problem in problems), problems
 
 
