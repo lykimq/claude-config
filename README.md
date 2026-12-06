@@ -181,24 +181,67 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 
 ## Skill ZIPs
 
-A plain skill is a folder with a `SKILL.md`. It needs no plugin, hook or agent runtime. Run from the repository root, `scripts/build_zips.py` packs skills from `plugins/` into four ZIPs of such folders, `dist/<package>.zip`, where a package is one ZIP and the skills in it. A plugin agent has no place in a plain skill, so it becomes a text brief (the agent's prompt as a file) inside the skill that uses it. Git ignores `dist/`, so `plugins/` stays the only copy of each text.
-
-Table 1 lists the packages (`PACKAGES` in the script). `verify-tools` is in two because both packages' skills point to it. `delegate` and `config-audit` are not packed: they rely on a hook, scripts and a timer.
+`scripts/build_zips.py` packs some skills from `plugins/` into ZIPs of plain skills (a folder with a `SKILL.md`), one ZIP per package, in `dist/`, which git ignores. A plugin agent becomes a text brief in the `references/agents/` of the skill that uses it; to use one, ask Claude to start a subagent with the brief's text plus the task. Nothing in a ZIP runs by itself: type the skill's command, or Claude loads the skill when your request matches its description. The command has no plugin prefix: `/verify-change`, not `/verify:verify-change`.
 
 **Table 1: Packages, the skills in each, and the number of agent briefs.**
 
-| Package | Skills inside | Agents |
+| Package | Skills inside | Briefs |
 | :--- | :--- | :---: |
 | `interview-me` | `interview-me` | 0 |
 | `doc-style` | `doc-style` | 1 |
 | `verify-before-handoff` | `verify-change`, `harden`, `shrink`, `speedup`, `verify-tools` | 7 |
 | `repo-audit` | `audit`, `verify-tools` | 6 |
 
+`verify-tools` is one table of profilers, benchmarks, property testers, provers, mutation testers and coverage tools for Python, Rust, OCaml and Kotlin; both packages need it. `delegate` and `config-audit` are not packed: they rely on a hook, scripts and a timer.
+
+### interview-me
+
+Questions you about a rough idea until you can say what you will build and what you will not.
+
+1. Type `/interview-me` and describe the idea.
+2. Claude asks what it does not know as one numbered list, each question with the answer it would pick, so you can reply "yes" or correct it.
+3. It repeats until nothing is left. It builds nothing and writes no file unless you ask for a summary.
+
+### doc-style
+
+One format and voice for Markdown docs. It loads when you ask Claude to write or review a doc, or when you name it.
+
+- `results.md`: rules for docs with numbers and for quoting papers.
+- `ai-writing-signs.md`: a checklist of generic phrases, each replaced by a fact or cut.
+- `verifier` brief: for a doc with numbers, ask Claude to run it last. It traces each number and claim to its source and marks each wrong, unsupported, inconsistent, overstated or unclear.
+
+### verify-before-handoff
+
+The checks a code change gets before you accept it.
+
+1. After a task that changed code, type `/verify-change`. It runs the project checks, `/simplify`, the tests (a new test must fail without the change) and `/code-review`. Then it adds what the diff needs: `invariant-finder` for core logic, `perf-auditor` for a hot loop, `/security-review` for input, files or network, a real run for something visible, `doc-reviewer` and `verifier` for docs. `/simplify`, `/code-review` and `/security-review` are Claude Code commands, not part of the package.
+2. It ends with a table of steps and results. The line `verify-change: done` appears only when no step failed or was skipped without a reason.
+
+By hand:
+
+- `/harden`: property tests from past bug fixes, invariant checks, and mutation testing.
+- `/speedup`: faster code, kept only if the output matches the old code and a benchmark shows the gain.
+- `/shrink`: deletes dead code and unused dependencies, one checked commit at a time.
+- `commit-planner` brief: splits a diff that holds several tasks into commits. It never commits.
+
+### repo-audit
+
+A whole-repository audit, for example before a repository goes public.
+
+1. Type `/audit` with the areas (`security`, `design`, `code`, `tests`, `docs`, `perf` or `all`) and an optional path. A full audit runs six read-only auditors at once and costs a lot of tokens.
+2. Claude opens the file for each critical and high finding and drops what it cannot confirm.
+3. The report goes to `.claude/audits/<date>-<areas>.md`: findings by severity with file, line, evidence and fix, the dropped ones with reasons, and what was not checked.
+4. Claude asks which to fix. The audit changes no code.
+
+### Build and files
+
+Run from the repository root; with no argument it builds all four:
+
 ```bash
 python3 scripts/build_zips.py [package ...]
 ```
 
-With no argument it builds all four packages and prints each ZIP path with its file count. Each skill folder in a ZIP holds its `SKILL.md`, the files that skill ships with, and its agent briefs in `references/agents/`. A skill that points to another skill's file gets a copy of it in `references/<skill>/`. The ZIPs hold the files below; braces stand for several files:
+Each skill folder holds its `SKILL.md`, its own files and its briefs. A file taken from another skill is copied to `references/<skill>/`. Braces stand for several files.
 
 ```text
 interview-me.zip
@@ -232,56 +275,6 @@ repo-audit.zip
   audit/references/agents/{code,design,docs,perf,security,test}-auditor.md
   verify-tools/SKILL.md
 ```
-
-In a ZIP a skill has no plugin prefix, so `/verify:verify-change` is `/verify-change`. An agent is a brief: to use one, ask Claude to start a subagent with the brief's text plus the task. Each brief starts with the tools its agent may use, and the skill's `SKILL.md` says a subagent never edits files unless its brief allows it. Nothing in a ZIP runs by itself: you type a skill's command, or Claude loads the skill when your request matches its description.
-
-### interview-me
-
-Questions you about a rough idea before anything is built. You leave with a decision you can state in a few lines. No file is written unless you ask for a short summary at the end.
-
-1. Type `/interview-me` and describe the idea.
-2. Claude reads the project notes that bear on it (`CLAUDE.md`, design notes, `docs/`), lists what it does not know, and asks every question that waits on nothing as one numbered list. After each question it gives the answer it would pick, so you can reply "yes" or correct it.
-3. Your answers unlock the next round. It ends when no unknown is left and says how many rounds it took.
-
-It builds, plans and runs nothing during the interview. For a question that words cannot answer (layout, feel) it suggests a throwaway prototype.
-
-### doc-style
-
-One format and voice for Markdown docs: page layout, headings, tables, captions, Mermaid diagrams, plain developer tone. Claude loads it before it writes, rewrites or reviews a README, a guide or a results report.
-
-1. Ask for a doc, or for a review of one, or name the skill. It loads when the request matches its description. It sets the layout, the voice (plain words first, why as well as what, no filler) and the rules for figures and tables.
-2. For a doc with numbers, `results.md` adds the rules for results and for quoting papers: a number keeps its conditions, and a paper is quoted only with numbers it states.
-3. `ai-writing-signs.md` is the checklist for reading a draft back: a generic sentence is replaced by the specific fact, or cut.
-4. For a doc that states numbers, ask Claude to run the `verifier` brief last, on the final text. It traces each number and claim to the file, command or paper behind it and marks each finding wrong, unsupported, inconsistent, overstated or unclear.
-
-### verify-before-handoff
-
-The checks a code change gets before you accept it. Claude says "done" only with the commands and their output.
-
-1. At the end of a task that changed code, type `/verify-change` (or ask Claude to run it). It sorts the diff by what it touches: core logic, a hot loop, a boundary (user input, files, network, secrets), something a user sees, or docs.
-2. It runs the project checks, `/simplify`, the tests (a new test must fail without the change), and `/code-review` on the final diff. As the diff needs, it adds a check by brief: `invariant-finder` for core logic, `perf-auditor` for a hot loop, `/security-review` for a boundary, a run on the real surface for something visible, `doc-reviewer` and `verifier` for docs.
-3. It ends with a table: one row per step with the command or agent and the result, and the reason for every skipped step. The last line, `verify-change: done`, is written only when no step failed or was skipped without a reason.
-4. When a diff holds several tasks, ask for the `commit-planner` brief. It proposes the commits and their messages and never commits.
-
-You start three more by hand:
-
-- `/harden`: turns past bug fixes into property tests, checks the invariants the code relies on, and closes gaps that mutation testing finds, while keeping the suite small.
-- `/speedup`: makes a function or command faster only if a differential check shows the same output as the old code and a benchmark shows the gain.
-- `/shrink`: deletes dead code, unused dependencies and one-caller abstractions, one checked step and one commit at a time.
-
-`verify-tools` is the table of profilers, benchmarks, property testers, provers, mutation testers and coverage tools for Python, Rust, OCaml and Kotlin that these skills share. `/simplify`, `/code-review` and `/security-review` are commands of Claude Code, not part of this package; without them, do the same review by hand.
-
-### repo-audit
-
-A whole-repository audit, for example before a repository goes public.
-
-1. Type `/audit` with the areas (`security`, `design`, `code`, `tests`, `docs`, `perf`, or `all`) and an optional path.
-2. Claude says which auditors will run. A full audit runs six at once, so it costs a lot of tokens; one area runs one.
-3. Each auditor is read-only. When all have reported, Claude merges duplicates, opens the file for every critical and high finding to confirm it, and drops the ones it cannot confirm.
-4. The report goes to `.claude/audits/<date>-<areas>.md`: counts by severity and area, each finding with file, line, evidence and a suggested fix, the dropped findings with reasons, and what was not checked.
-5. Claude gives the top findings and asks which to fix. The audit changes no code.
-
-`verify-tools` comes along for the tool names the performance and test auditors use.
 
 ## Requirements
 
