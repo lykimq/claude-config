@@ -154,11 +154,10 @@ Facts that belong to one repository (its stack, commands, services, data sources
 ```text
 /plugin marketplace add lykimq/claude-config
 /plugin install verify@checked-work
-/plugin install auditors@checked-work
 /plugin install git-safety@checked-work
 ```
 
-`verify` calls the agents in `auditors`, so install both. Add the others the same way, after reading [Requirements](#requirements) for `delegate` and `config-audit`.
+`verify` calls the agents in `auditors`, so installing `verify` installs `auditors` with it (`dependencies` in its `plugin.json`). Add the others the same way, after reading [Requirements](#requirements) for `delegate` and `config-audit`.
 
 ### Starter
 

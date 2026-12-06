@@ -5,7 +5,7 @@
     "description": "Small Claude Code plugins for careful, checked work: verification, audits, docs, research, git safety, delegation and config upkeep."
   },
   "plugins": [
-    { "name": "verify", "source": "./plugins/verify", "description": "Checks before hand-off: /verify:verify-change, /verify:harden, /verify:speedup, /verify:shrink, commit planner, Stop reminder. Install with auditors." },
+    { "name": "verify", "source": "./plugins/verify", "description": "Checks before hand-off: /verify:verify-change, /verify:harden, /verify:speedup, /verify:shrink, commit planner, Stop reminder. Installs auditors with it." },
     { "name": "auditors", "source": "./plugins/auditors", "description": "Auditor agents for code, design, security, perf, tests and docs, an invariant finder, and /auditors:audit." },
     { "name": "docs", "source": "./plugins/docs", "description": "Doc writer, doc reviewer, verifier and one Markdown style guide." },
     { "name": "research", "source": "./plugins/research", "description": "Researcher, statistician, codebase guide, and a hook that flags paper citations in code." },
