@@ -53,19 +53,38 @@ GUARDED_KEY_ENDS = (
     ".helper",
     ".cmd",
 )
-GUARDED_ENV = re.compile(
+GUARDED_NAMES = (
     r"(GIT_AUTHOR_\w*|GIT_COMMITTER_\w*|GIT_CONFIG\w*|GIT_DIR|GIT_WORK_TREE|GIT_INDEX_FILE"
     + r"|GIT_EXEC_PATH|GIT_EXTERNAL_DIFF|GIT_SSH\w*|GIT_EDITOR|GIT_SEQUENCE_EDITOR"
     + r"|GIT_ASKPASS|GIT_PAGER|GIT_PROXY_COMMAND|GIT_COMMON_DIR|GIT_OBJECT_DIRECTORY"
-    + r"|GIT_ALTERNATE_OBJECT_DIRECTORIES)(\+?=.*)?",
-    re.DOTALL,
+    + r"|GIT_ALTERNATE_OBJECT_DIRECTORIES)"
+)
+GUARDED_ENV = re.compile(GUARDED_NAMES + r"(\+?=.*)?", re.DOTALL)
+# An arithmetic expression that sets a guarded name: `GIT_DIR=1`, `GIT_DIR+=1`, `++GIT_DIR`.
+NAME = "(?P<name>" + GUARDED_NAMES + ")"
+SETS_IN_ARITHMETIC = (
+    r"\b" + NAME + r"\s*([-+*/%&|^]|<<|>>)?=(?!=)",
+    r"(\+\+|--)\s*" + NAME + r"\b",
+    r"\b" + NAME + r"\s*(\+\+|--)",
+)
+LET_SETS = tuple(re.compile(body) for body in SETS_IN_ARITHMETIC)
+# Arithmetic opened by `((`, `$((` or `$[`, up to the end of the command.
+ARITHMETIC = r"(\(\(|\$\[)[^;\n]*?"
+# Assignments found in the text, not as words: `${GIT_DIR:=x}`, arithmetic such as
+# `((GIT_DIR=1))` or `$[GIT_DIR++]`, and the fd variable of `exec {GIT_DIR}>f`.
+GUARDED_TEXT = (
+    re.compile(r"\$\{" + NAME + r":?="),
+    *(re.compile(ARITHMETIC + body) for body in SETS_IN_ARITHMETIC),
+    re.compile(r"\{" + NAME + r"\}[<>]"),
 )
 # Config left out, as tests do: nothing is added, but `user.*` and `core.hooksPath` go too.
 ISOLATED_CONFIG = re.compile(r"GIT_CONFIG_(GLOBAL=/dev/null|NOSYSTEM(=.*)?)", re.DOTALL)
 # Programs git falls back to; denied only when set for a git call (`PAGER=cat journalctl`).
 FALLBACK_ENV = re.compile(r"(PAGER|EDITOR|VISUAL)\+?=.*", re.DOTALL)
 # Words between a launcher and its program: `timeout 5`, `uv run`, `taskset 0x1`.
-LAUNCHER_ARG = re.compile(r"-.*|\d+(\.\d+)?[smhd]?|0x[0-9a-fA-F]+|run|exec", re.DOTALL)
+LAUNCHER_ARG = re.compile(
+    r"-.*|\d+(\.\d+)?[smhd]?|infinity|0x[0-9a-fA-F]+|run|exec", re.DOTALL
+)
 # Builtins whose arguments set shell variables, with or without a value.
 DECLARE = {"export", "declare", "typeset", "readonly", "local", "setenv"}
 # Normalised paths that take every change, as `add -A` or `commit -a` do.
@@ -86,8 +105,8 @@ WRAPPERS = {
     "exec", "stdbuf", "uv", "uvx", "find", "parallel", "flock", "watch", "setsid",
     "taskset", "chrt",
 }  # fmt: skip
-# Launcher options whose value is a shell script.
-SCRIPT_OPTIONS = {"env": ("S", "--split-string"), "flock": ("c", "--command")}
+# Launchers that add words from stdin or inputs to the command: `xargs git` may push.
+ARGUMENT_LAUNCHERS = {"xargs", "parallel"}
 # Words that may come before a command's program.
 KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{", "coproc"}
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*\+?=.*", re.DOTALL)
@@ -96,7 +115,9 @@ ASSIGNMENT = re.compile(r"[A-Za-z_]\w*\+?=.*", re.DOTALL)
 MIN_PREFIX = 3
 WORD_END = " \t\r\n;&|()<>"
 # An unquoted `{a,b}` or `{a..c}` expands to several words (`g{i,}t` gives `git gt`).
-BRACE = re.compile(r"(?<!\$)\{[^{}]*(,|\.\.)[^{}]*\}")
+BRACE = re.compile(r"\{[^{}]*(,|\.\.)[^{}]*\}")
+# A parameter expansion (`${x,,}`, `${x/{a,b}/c}`), cut before BRACE is searched.
+PARAMETER = re.compile(r"\$\{[^}]*\}")
 # Escapes of `$'...'`, as bash decodes them.
 ANSI_C = re.compile(
     r"\\(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8}|[0-7]{1,3}|c.|.)",
@@ -178,6 +199,11 @@ def has(options: list[Option], *names: str) -> str | None:
     return None
 
 
+def values(options: list[Option], *names: str) -> list[str]:
+    """The values given to any of `names`, matched as `has` matches them."""
+    return [v for n, v in options if v is not None and has([(n, v)], *names)]
+
+
 def deny(rule: str) -> Verdict:
     return "deny", rule
 
@@ -207,11 +233,32 @@ ADD = grammar(long="--pathspec-from-file")
 WATCH = grammar(short="nq", attached="d", long="--interval --equexit")
 # Options of `flock` (util-linux) that take a value.
 FLOCK = grammar(short="wEc", long="--wait --timeout --conflict-exit-code --command")
+# Options of `fish` that take a value; `-c` and `-C` (init command) are scripts it runs.
+FISH = grammar(
+    short="cCfdopD",
+    long="--command --init-command --features --debug --debug-output --profile "
+    + "--profile-startup --debug-stack-frames",
+)
 # Options of `script` (util-linux) that take a value; `-c` is the command it runs.
 SCRIPT = grammar(
     short="cEIOBTm",
+    attached="t",  # `-t[file]`: `-th` names the timing file `h`
     long="--command --echo --log-in --log-out --log-io --log-timing --logging-format",
 )
+# Options of `env` (GNU, uutils) that take a value; `-S` is a command line it splits into
+# words, `-f` a file of variables the hook cannot see.
+ENV = grammar(short="uCSaf", long="--unset --chdir --split-string --argv0 --file")
+# Long options of launchers that take the next word as their value (`env --unset FOO`);
+# a long flag such as `uv run --frozen` takes none, so the next word is the program.
+LAUNCHER_LONG_VALUES = ENV.long | {
+    "--user", "--group", "--signal", "--kill-after", "--adjustment", "--with",
+    "--python", "--directory", "--project", "--package", "--env-file",
+}  # fmt: skip
+# Options of the builtins `read` and `mapfile` that take a value.
+READ = grammar(short="adinNptu")
+MAPFILE = grammar(short="dnOsuCc")
+# Builtins whose option of this letter names a variable they set.
+SETTER_OPTIONS = {"printf": "v", "wait": "p"}
 READ_ONLY_GRAMMAR = grammar(attached="O")  # `git grep -Oless`: the pager is attached
 RESTORE = grammar(short="s", long="--source --pathspec-from-file --conflict")
 WORKTREE = grammar(short="bB", long="--reason --expire")
@@ -517,12 +564,19 @@ def check_gh_call(args: list[str]) -> Verdict | None:
         verdict = classify(action, read, denied, f"gh {group}")
     if verdict and verdict[0] == "deny":
         return verdict
-    # An option the hook does not know may take the next word as its value, so the
-    # action may be another word (`gh pr -A view merge 1`).
+    # An option GH does not list may take the next word as its value, so the action
+    # may be another word (`gh pr -A view merge 1`).
     before = args[: args.index(chosen_by)] if chosen_by else args
-    if any(word.startswith("-") for word in before):
+    if any(w.startswith("-") and not in_grammar(w, GH) for w in before):
         return ask(f"gh {group} with an option before {chosen_by or 'the action'}")
     return verdict
+
+
+def in_grammar(option: str, spec: Grammar) -> bool:
+    """True when `spec` knows the option, so `parse` read its value right (`-R a/b`)."""
+    if option.startswith("--"):
+        return any(is_long(option.partition("=")[0], o) for o in spec.long)
+    return len(option) > 1 and option[1] in spec.short + spec.attached
 
 
 def check_gh_api(options: list[Option], endpoint: str) -> Verdict | None:
@@ -531,43 +585,95 @@ def check_gh_api(options: list[Option], endpoint: str) -> Verdict | None:
         return deny("gh api --input")
     if endpoint == "graphql":  # always POST, for a query as for a mutation
         return ask("gh api graphql")
-    methods = [v for n, v in options if v and (n == "-X" or is_long(n, "--method"))]
+    methods = [v for v in values(options, "-X", "--method") if v]
     sends = has(options, "-f", "-F", "--field", "--raw-field")
     method = (methods[-1] if methods else "POST" if sends else "GET").upper()
     return None if method == "GET" else deny(f"gh api --method {method}")
 
 
+def set_names(builtin: str, args: list[str]) -> list[str]:
+    """Variables a builtin sets (`read X`, `printf -v X`, `declare -n ref=X`), which reach
+    later git calls under `set -a` or when already exported."""
+    if builtin in ("for", "select"):
+        return args[:1]
+    if builtin == "getopts":
+        return args[1:2]
+    if builtin == "let":
+        return [m["name"] for w in args for p in LET_SETS if (m := p.search(w))]
+    if builtin in SETTER_OPTIONS:  # `printf -v X`, `wait -p X`
+        letter = SETTER_OPTIONS[builtin]
+        return values(parse(args, grammar(short=letter))[0], "-" + letter)
+    if builtin == "read":
+        options, names = parse(args, READ)
+        return names + values(options, "-a")
+    if builtin in ("mapfile", "readarray"):
+        return parse(args, MAPFILE)[1]
+    if builtin in ("declare", "typeset", "local"):
+        options, names = parse(args, Grammar(), stop_at_operand=True)
+        return [n.partition("=")[2] for n in names] if has(options, "-n") else []
+    return []
+
+
 def check_assignments(words: list[str]) -> Verdict | None:
     """Deny setting git's identity, config or repository through the environment."""
-    k = program_index(words)
+    k = b = program_index(words)
+    # `command -p -- read X`, `time read X`: the builtin still runs in this shell.
+    prefixed = False
+    while b < len(words):
+        if words[b] in ("command", "builtin", "time"):
+            prefixed = True
+        elif not (prefixed and words[b] in ("-p", "--")):
+            break
+        b += 1
+    builtin, args = (words[b], words[b + 1 :]) if b < len(words) else ("", [])
+    names = set_names(builtin, args)
+    named_by = next((n for n in names if GUARDED_ENV.fullmatch(n)), None)
+    if named_by:
+        return deny(f"{named_by} set by {builtin}")
     # `VAR=x` before the program or after a launcher (`timeout 5 env VAR=x`, `sudo VAR=x`).
     # Only words before the launched program: `find . -name GIT_DIR=x` sets nothing.
     assigned = words[:k]
-    launched = launched_index(words)
+    launched = end = launched_index(words)
     if k < len(words) and basename(words[k]) in WRAPPERS:
-        assigned += words[k + 1 : launched]
-    runs_git = launched < len(words) and tool_name(words[launched]) == "git"
+        # Up to a git program that a launcher after an argument the hook does not know
+        # runs (`timeout infinity env GIT_DIR=x git`); `make PAGER=cat git` is no such call.
+        later = range(launched, len(words))
+        git_at = next((at for at in later if basename(words[at]) == "git"), launched)
+        if any(basename(w) in WRAPPERS for w in words[launched:git_at]):
+            end = git_at
+        assigned += [w for w in words[k + 1 : end] if ASSIGNMENT.fullmatch(w)]
+    # As the program, any path to git runs it (`tools/git`), as in tool_calls.
+    runs_git = end < len(words) and basename(words[end]) == "git"
     if runs_git:
         fallback = next((w for w in assigned if FALLBACK_ENV.fullmatch(w)), None)
         if fallback:
             return deny(f"{fallback.split('=', 1)[0].rstrip('+')} for a git call")
     # `export VAR` names a variable without a value.
-    named = words[k + 1 :] if k < len(words) and words[k] in DECLARE else []
+    named = args if builtin in DECLARE else []
     flags = parse(named, Grammar(), stop_at_operand=True)[0]
     # `declare -p` only prints (`export -p X` still exports X); `export -n` unexports.
-    builtin = words[k] if named else ""
     if (builtin in ("declare", "typeset") and has(flags, "-p")) or (
         builtin == "export" and has(flags, "-n")
     ):
         named = []
     asked: Verdict | None = None
+    envs = (words[at + 1 :] for at in range(k, end) if basename(words[at]) == "env")
+    env_options = (parse(w, ENV, stop_at_operand=True)[0] for w in envs)
+    env_file = any(has(options, "-f", "--file") for options in env_options)
+    uv_file = any(w.partition("=")[0] == "--env-file" for w in words[k:end]) or any(
+        re.match(r"UV_ENV_FILE\+?=|UV_ENV_FILE$", w) for w in assigned + named
+    )
+    if env_file or uv_file:
+        asked = ask("variables from a file the hook cannot see (env -f, uv --env-file)")
     for word in assigned + named:
         match = GUARDED_ENV.fullmatch(word)
         if not (match and (match.group(2) or word in named)):
             continue
-        # Without the global config a git call also loses `core.hooksPath`, as with --no-verify.
-        if ISOLATED_CONFIG.fullmatch(word) and not runs_git:
-            asked = asked or ask(f"{match.group(1)} (no user.* or core.hooksPath)")
+        # Without its config a git call may lose `core.hooksPath`, as with --no-verify;
+        # an exported one reaches the git calls after it.
+        if ISOLATED_CONFIG.fullmatch(word) and not (runs_git or word in named):
+            reason = f"{match.group(1)} (git runs without part of its config)"
+            asked = asked or ask(reason)
         else:
             return deny(f"{match.group(1)} in the environment")
     return asked
@@ -629,8 +735,7 @@ class Scanner:
         """Scan commands from i up to an unmatched `stop` (or the end); return the index after it."""
         text = self.text
         words: list[str] = []
-        word: list[str] | None = None
-        unquoted: list[str] = []  # the word's unquoted characters, "\0" for the rest
+        word: list[tuple[str, bool]] | None = None  # (part, quoted)
         heredocs: list[tuple[list[str], str, bool, bool]] = []
         depth = 0
         target = (
@@ -641,19 +746,24 @@ class Scanner:
             nonlocal word
             if word is None:
                 word = []
-            word.append(part)
-            unquoted.append("\0" if quoted else part)
+            word.append((part, quoted))
 
         def end_word() -> None:
             nonlocal word, target
             if word is not None:
-                if BRACE.search("".join(unquoted)):
-                    self.unsure.append(f"{''.join(word)} (brace expansion)")
-                unquoted.clear()
+                joined = "".join(part for part, _ in word)
+                unquoted = "".join("\0" if quoted else part for part, quoted in word)
+                unquoted = PARAMETER.sub("", unquoted)
+                # Bash does not expand braces in an assignment (`x={a,b}`) or in `${...}`.
+                first = program_index(words) == len(words)  # no program yet
+                if BRACE.search(unquoted) and not (
+                    first and ASSIGNMENT.fullmatch(joined)
+                ):
+                    self.unsure.append(f"{joined} (brace expansion)")
                 if target == "herestring":
-                    self.stdin.append((words, "".join(word)))
+                    self.stdin.append((words, joined))
                 elif not target:
-                    words.append("".join(word))
+                    words.append(joined)
                 word, target = None, ""
 
         def end_command() -> None:
@@ -726,9 +836,8 @@ class Scanner:
                 add(SUBSTITUTED)
             elif c in "<>" or text.startswith("&>", i):
                 # A redirection: its fd (`2>`) and target are no arguments; `&` in it is no separator.
-                if word is not None and "".join(word).isdigit():
+                if word is not None and "".join(p for p, _ in word).isdigit():
                     word = None
-                    unquoted.clear()
                 end_word()
                 i += 1
                 while text[i : i + 1] in ("<", ">", "&"):
@@ -829,14 +938,15 @@ def ansi_c(body: str) -> str:
     def decode(match: re.Match[str]) -> str:
         escape = match.group(1)
         if escape[0] in "xuU" and len(escape) > 1:
-            return chr(int(escape[1:], 16))
+            code = int(escape[1:], 16)
+            return chr(code) if code <= 0x10FFFF else ""  # past Unicode: nothing
         if escape[0] in "01234567":
-            return chr(int(escape, 8))
+            return chr(int(escape, 8) & 0xFF)  # bash keeps the low byte: `\564` is `t`
         if escape[0] == "c" and len(escape) > 1:
             return chr(ord(escape[1]) & 0x1F)
         return ANSI_C_LETTERS.get(escape, "\\" + escape)
 
-    return ANSI_C.sub(decode, body)
+    return ANSI_C.sub(decode, body).split("\0", 1)[0]  # bash ends the string at a NUL
 
 
 def basename(word: str) -> str:
@@ -860,48 +970,46 @@ def nested_scripts(words: list[str], stdin: list[str]) -> list[str]:
         return []
     if basename(words[0]) not in WRAPPERS:
         return runs(program_name(words[0]), words[1:], stdin, is_program=True)
-    if scripts := launcher_scripts(words):
-        return scripts
+    scripts = launcher_scripts(words)
     # A wrapper's own options and values come first: take the first shell or eval after it.
     for at, word in enumerate(words[1:], 1):
         if program_name(word) in SHELLS or word == "eval":
-            return runs(program_name(word), words[at + 1 :], stdin, is_program=False)
-    return []
+            name = program_name(word)
+            return scripts + runs(name, words[at + 1 :], stdin, is_program=False)
+    return scripts
 
 
 def launcher_scripts(words: list[str]) -> list[str]:
-    """Scripts a launcher of the chain runs through a shell: `env -S '...'`, `flock l -c '...'`,
-    `watch` (its words joined) and `parallel` (any word, as its options are many)."""
-    wrapper = ""
+    """Scripts of `env -S` and `flock -c` anywhere, and of `watch` and `parallel` as launchers."""
     launched = launched_index(words)
     for at, word in enumerate(words):
         if tool_name(word) in ("git", "gh"):  # `env git log -S x`: -S is git's
             return []
+        rest = words[at + 1 :]
+        # `watch` runs its words joined through `sh -c`; with `-x` they are a command.
         if at < launched and basename(word) == "watch":
-            options, command = parse(words[at + 1 :], WATCH, stop_at_operand=True)
-            return [] if has(options, "-x", "--exec") else [" ".join(command)]
+            options, command = parse(rest, WATCH, stop_at_operand=True)
+            if not has(options, "-x", "--exec"):
+                return [" ".join(command)]
         if at < launched and basename(word) == "parallel":
-            # A word with no blank or separator names one program, so it runs no git call.
-            rest = words[at + 1 :]
+            # Any word may be the command (inputs run as commands when none is given);
+            # one with no blank or separator names one program, so it runs no git call.
             return [w for w in rest if w[:1] != "-" and re.search(r"[\s;&|]", w)]
-        if basename(word) in WRAPPERS:
-            wrapper = basename(word)
-            continue
-        letter, long = SCRIPT_OPTIONS.get(wrapper, ("", ""))
-        following = words[at + 1] if at + 1 < len(words) else ""
-        flag, eq, value = word.partition("=")
-        if letter and flag.startswith("--") and is_long(flag, long):
-            script, after = (value, at + 1) if eq else (following, at + 2)
-        elif (
-            letter and re.fullmatch(r"-[A-Za-z].*", word, re.DOTALL) and letter in word
-        ):
-            attached = word[word.index(letter) + 1 :]  # `-S'...'`, `-iS '...'`
-            script, after = (attached, at + 1) if attached else (following, at + 2)
-        else:
-            continue
-        # `env -S 'git' push` runs `git push`: env adds the words after the string.
-        extra = [shlex.quote(w) for w in words[after:]] if wrapper == "env" else []
-        return [" ".join([script, *extra])]
+        if basename(word) == "env":
+            options = parse(rest, ENV, stop_at_operand=True)[0]
+            # env reads each string as more of its own arguments (`-S '-i X=1 git'`) and
+            # adds every word after it, options too (`env -S 'git commit' --amend`).
+            scripts: list[str] = []
+            for split in values(options, "-S", "--split-string"):
+                at = next(j for j, w in enumerate(rest) if w.endswith(split))
+                after = [shlex.quote(w) for w in rest[at + 1 :]]
+                scripts.append(" ".join(["env", split, *after]))
+            if scripts:
+                return scripts
+        if basename(word) == "flock":  # `-c` may follow the lock file
+            command = values(parse(rest, FLOCK)[0], "-c", "--command")
+            if command:
+                return command[-1:]
     return []
 
 
@@ -921,11 +1029,35 @@ def runs(name: str, args: list[str], stdin: list[str], is_program: bool) -> list
     of its heredocs and here-strings, all checked since the hook does not track which wins."""
     if name == "eval":
         return [" ".join(args)]
-    if name == "script":  # getopt finds `-c` among all its words: `script out.log -c x`
+    if name == "script":
+        # getopt finds `-c` among all its words; without it, the shell it starts reads stdin.
         options = parse(args, SCRIPT)[0]
-        return [v for n, v in options if v and (n == "-c" or is_long(n, "--command"))]
-    if name not in SHELLS:
+        if has(options, "-h", "--help", "-V", "--version"):
+            return []
+        scripts = values(options, "-c", "--command") or None
+    elif name == "fish":
+        options, operands = parse(args, FISH, stop_at_operand=True)
+        if has(options, "-v", "--version", "-h", "--help"):
+            return []
+        scripts = values(options, "-c", "--command", "-C", "--init-command")
+        scripts = scripts or ([] if operands else None)  # a script file, or stdin
+    elif name in SHELLS:
+        scripts = shell_scripts(args)
+    else:
         return []
+    if scripts is not None:
+        return scripts
+    if stdin:
+        return stdin
+    if is_program:
+        raise ValueError(
+            f"{name} reads a script from stdin, which git-safety cannot see"
+        )
+    return []
+
+
+def shell_scripts(args: list[str]) -> list[str] | None:
+    """The script of a shell's `-c`, [] for a script file, None when it reads stdin."""
     command = reads_stdin = False
     k = 0
     while k < len(args):
@@ -936,9 +1068,7 @@ def runs(name: str, args: list[str], stdin: list[str], is_program: bool) -> list
             k += 1
             break
         if word.startswith("--"):
-            flag, eq, value = word.partition("=")
-            if flag == "--command":  # fish
-                return [value] if eq else args[k + 1 : k + 2]
+            flag, eq, _ = word.partition("=")
             k += 2 if not eq and flag in ("--rcfile", "--init-file") else 1
             continue
         if not word.startswith(("-", "+")):
@@ -951,13 +1081,7 @@ def runs(name: str, args: list[str], stdin: list[str], is_program: bool) -> list
         return args[k : k + 1]  # later words are $0, $1...: data
     if k < len(args) and not reads_stdin:
         return []  # a script file: its own words are data, what it runs is not seen
-    if stdin:
-        return stdin
-    if is_program:
-        raise ValueError(
-            f"{name} reads a script from stdin, which git-safety cannot see"
-        )
-    return []
+    return None
 
 
 def launched_index(words: list[str]) -> int:
@@ -976,18 +1100,19 @@ def launched_index(words: list[str]) -> int:
                 k += 1
             elif LAUNCHER_ARG.fullmatch(word):
                 k += 1
-                # `sudo -u root`, `timeout -s KILL`: a short option's value, never a tool.
+                # `sudo -u root`, `env --unset FOO`: an option's value, never a tool.
                 value = words[k] if k < len(words) else ""
                 if (
-                    re.fullmatch(r"-[A-Za-z]", word)
+                    (re.fullmatch(r"-[A-Za-z]", word) or word in LAUNCHER_LONG_VALUES)
                     and not value.startswith("-")
+                    and not ASSIGNMENT.fullmatch(value)
                     and tool_name(value) not in ("git", "gh")
                     and basename(value) not in WRAPPERS
                 ):
                     k += 1
             else:
                 break
-    return k
+    return min(k, len(words))  # a trailing option skips a value that is not there
 
 
 def find_exec_starts(words: list[str]) -> list[int]:
@@ -999,16 +1124,24 @@ def find_exec_starts(words: list[str]) -> list[int]:
     return [at + 1 for at, w in enumerate(words) if at >= launched and w in execs]
 
 
-def program_indexes(words: list[str]) -> set[int]:
-    """Where a simple command's programs are: past its launchers, and after each `find -exec`."""
-    starts = find_exec_starts(words)
-    return {launched_index(words)} | {at + launched_index(words[at:]) for at in starts}
+def launch_spans(words: list[str]) -> list[tuple[int, int]]:
+    """(start, program index) of the command and of each `find -exec` command in it."""
+    starts = [0, *find_exec_starts(words)]
+    return [(at, at + launched_index(words[at:])) for at in starts]
 
 
 def tool_calls(words: list[str], cwd: str) -> list[Verdict]:
     """Verdicts on the git and gh calls in a simple command; only a program may ask."""
-    programs = program_indexes(words)
+    spans = launch_spans(words)
+    programs = {program for _, program in spans}
+    launchers = [at for start, program in spans for at in range(start, program)]
     verdicts: list[Verdict] = []
+    for start, program in spans:
+        # `xargs -I{} env -S '{}'`: the script of a later launcher comes from the inputs.
+        names = [basename(w) for w in words[start:program]]
+        fed = next((n for n in names if n in ARGUMENT_LAUNCHERS), "")
+        if fed and launcher_scripts(words[start + names.index(fed) + 1 :]):
+            verdicts.append(ask(f"a launcher script with arguments added by {fed}"))
     for i, word in enumerate(words):
         program = i in programs
         # `$(command -v git) push`, `$(printf gi)t push`; `"$(pwd)/x.sh"` names its file.
@@ -1017,12 +1150,19 @@ def tool_calls(words: list[str], cwd: str) -> list[Verdict]:
             continue
         # As the program, any path to git runs it (`tools/git push`).
         name = basename(word) if program else tool_name(word)
+        # The subcommand or script may come from the inputs: `echo push | xargs git`.
+        feeders = [basename(words[at]) for at in launchers if at < i]
+        feeder = next((w for w in feeders if w in ARGUMENT_LAUNCHERS), "")
         if name == "git":
             verdict = check_git_call(words[i + 1 :], cwd)
         elif name == "gh":
             verdict = check_gh_call(words[i + 1 :])
+        elif program and feeder and (name in SHELLS or name == "eval"):
+            verdict = None  # `xargs -I{} sh -c '{}'`
         else:
             continue
+        if program and feeder and not (verdict and verdict[0] == "deny"):
+            verdict = ask(f"{name} with arguments added by {feeder}")
         # `echo git push` is denied, but `grep git docs` is no call to ask about.
         if verdict and (verdict[0] == "deny" or program):
             verdicts.append(verdict)
@@ -1031,6 +1171,10 @@ def tool_calls(words: list[str], cwd: str) -> list[Verdict]:
 
 def check(command: str, cwd: str = "") -> Verdict | None:
     """The first deny in the command, else the first ask; ValueError when unparsable."""
+    # Searched in the whole text: here-strings and redirection targets expand them too.
+    found = next((m for p in GUARDED_TEXT if (m := p.search(command))), None)
+    if found:
+        return deny(f"{found['name']} set in {found.group(0)!r}")
     scanner = Scanner(command)
     _ = scanner.script(0, "")
     asked: Verdict | None = None
@@ -1040,7 +1184,9 @@ def check(command: str, cwd: str = "") -> Verdict | None:
         stdin = [body for owner, body in scanner.stdin if owner is words]
         starts = [0, *find_exec_starts(words)]
         verdicts = [check_assignments(words[at:]) for at in starts]
-        verdicts += [check(script, cwd) for script in nested_scripts(words, stdin)]
+        for at in starts:  # only the outer command reads the heredocs
+            scripts = nested_scripts(words[at:], stdin if at == 0 else [])
+            verdicts += [check(script, cwd) for script in scripts]
         verdicts += tool_calls(words, cwd)
         for verdict in verdicts:
             if verdict and verdict[0] == "deny":
