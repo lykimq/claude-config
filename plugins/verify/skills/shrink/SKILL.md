@@ -9,7 +9,7 @@ argument-hint: "[path] [goal, e.g. 50%]"
 
 Arguments: the scope (default the repository) and a goal (default: as small as the steps allow). The goal is a target; the report gives the measured size. Stop when the confirmed list is done; never delete more to reach the goal.
 
-Tools per language: the skill `/auditors:verify-tools`. The agent and that skill come from the auditors plugin; if it is not installed, say so and stop before step 1.
+Tools per language: the skill `/auditors:verify-tools`.<!-- plugin-only --> The agent and that skill come from the auditors plugin; if it is not installed, say so and stop before step 1.<!-- /plugin-only -->
 
 Steps:
 

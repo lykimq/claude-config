@@ -1,6 +1,6 @@
 # Audit report format
 
-Every auditor of this plugin (`auditors:security-auditor`, `design-auditor`, `code-auditor`, `test-auditor`, `docs-auditor`, `perf-auditor`) reports in this format, so that the `/auditors:audit` skill can merge the reports.
+Every auditor (`security-auditor`, `design-auditor`, `code-auditor`, `test-auditor`, `docs-auditor`, `perf-auditor`) reports in this format, so that the `/auditors:audit` skill can merge the reports.
 
 - First line: scope audited, languages, and the commands you ran.
 - Then one row per finding: `ID | severity | confidence | file:line | finding | evidence | suggested fix`.

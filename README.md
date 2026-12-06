@@ -179,6 +179,41 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 
 </details>
 
+## Skill ZIPs for marketplaces
+
+A skill marketplace such as agensi.io takes skills but not plugins, hooks or agents. `scripts/build_market.py` builds one ZIP per listing (one marketplace product, with one or more skills) from the plugin sources into `dist/<listing>.zip`, which git ignores, so `plugins/` stays the only copy of each text. Table 1 lists the four listings.
+
+**Table 1: Listings and the skills in each.**
+
+| Listing | Skills inside | Agents |
+| :--- | :--- | :---: |
+| `interview-me` | `interview-me` | 0 |
+| `doc-style` | `doc-style` | 1 |
+| `verify-before-handoff` | `verify-change`, `harden`, `shrink`, `speedup`, `verify-tools` | 7 |
+| `repo-audit` | `audit`, `verify-tools` | 6 |
+
+```bash
+python3 scripts/build_market.py [listing ...]
+```
+
+With no argument it builds all four listings, and it prints each ZIP path with its file count.
+
+The build changes the text to fit a ZIP:
+
+- Each agent a skill calls becomes a brief (the agent's prompt, as a file) in that skill's `references/agents/`, with its tool list written as an "Allowed tools" line, since a brief cannot enforce it. The skill's `SKILL.md` gets a short "Subagent briefs" section that says how to use them.
+- A `plugin:name` reference to a skill or agent in a listing becomes the bare name, so `docs:doc-style` reads `doc-style`.
+- A `${CLAUDE_PLUGIN_ROOT}` path into a skill of the same listing becomes `../<skill>/...`; a path into a skill outside it copies that file into `references/`.
+- Text that only makes sense inside a plugin sits between `<!-- plugin-only -->` and `<!-- /plugin-only -->`, which the plugin keeps and the ZIP drops.
+
+The build lists every problem it finds and stops when:
+
+- a skill refers to an agent or skill that is in no listing, or a path points at a missing file;
+- text outside `plugin-only` markers mentions a plugin, a hook, `~/.claude`, `delegation-consent` or a `${CLAUDE_...}` variable;
+- a file is a `.sh` script, sits in a `timer` folder or is not UTF-8 text, or an agent has no `tools` line;
+- a listing passes 100 files or 5 MB.
+
+`delegate` and `config-audit` are not built: they rely on a hook, scripts and a timer.
+
 ## Requirements
 
 - Claude Code, `git` and `python3`.

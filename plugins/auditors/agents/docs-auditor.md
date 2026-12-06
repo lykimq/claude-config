@@ -24,7 +24,7 @@ Check:
 - Gaps: commands, settings or outputs the code has that no doc explains.
 - Stale text: sections about removed code or finished plans written as current.
 - Links: broken links and anchors (run the project's docs check script if CLAUDE.md names one).
-- Style, rules and terms: check every doc against the project's doc rules (CLAUDE.md, `.claude/rules/`) and the style guide the brief names, if any (the `/auditors:audit` skill passes the docs plugin's style guide when it is installed). List per doc where layout, headings, captions, tables or diagrams differ from the rules and from the other docs. List terms, symbols and setting names used before the doc defines them or never defined, with the line of first use, and terms whose definition differs between docs.
+- Style, rules and terms: check every doc against the project's doc rules (CLAUDE.md, `.claude/rules/`) and the style guide the brief names, if any<!-- plugin-only --> (the `/auditors:audit` skill passes the docs plugin's style guide when it is installed)<!-- /plugin-only -->. List per doc where layout, headings, captions, tables or diagrams differ from the rules and from the other docs. List terms, symbols and setting names used before the doc defines them or never defined, with the line of first use, and terms whose definition differs between docs.
 
 Report format: read `${CLAUDE_PLUGIN_ROOT}/skills/audit/audit-report.md` and follow it.
 

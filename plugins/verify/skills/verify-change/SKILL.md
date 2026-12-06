@@ -6,7 +6,7 @@ argument-hint: "[base ref, default HEAD]"
 
 # Verify a change
 
-Scope: the uncommitted diff against the base ref. Tools per language: the skill `/auditors:verify-tools`. Each step that edits code is followed by the project checks again. Agents named `auditors:...` and `docs:...` come from the auditors and docs plugins; when one is not installed, the report says which step ran without it.
+Scope: the uncommitted diff against the base ref. Tools per language: the skill `/auditors:verify-tools`. Each step that edits code is followed by the project checks again.<!-- plugin-only --> Agents named `auditors:...` and `docs:...` come from the auditors and docs plugins; when one is not installed, the report says which step ran without it.<!-- /plugin-only -->
 
 ## 0. Classify the diff
 
@@ -33,17 +33,17 @@ Run `/simplify` on the diff. When the diff is under about 50 changed lines and c
 
 ## 4. Correctness
 
-Run `/code-review` on the final diff: level `high` when core or boundary applies, `medium` otherwise. When core applies and the logic is complex or a design choice (see "When to ask for a review" in `/delegate:delegate`), also get an outside review in review mode, with the tool and tier of its "Code, core logic" row. Give it the diff and the question "correctness gaps only, at most 5, each with file:line and the triggering input", not Claude's findings. An outside finding is a lead: reproduce it in the real tree before fixing it. Fix each confirmed finding, then rerun step 1. A finding you do not fix is listed in the report with the reason. A missing delegate plugin, a tool that is not installed, a user who declines the hook's prompt, or a tool failure is named in the report row as skipped; never create `~/.claude/delegation-consent`.
+Run `/code-review` on the final diff: level `high` when core or boundary applies, `medium` otherwise.<!-- plugin-only --> When core applies and the logic is complex or a design choice (see "When to ask for a review" in `/delegate:delegate`), also get an outside review in review mode, with the tool and tier of its "Code, core logic" row. Give it the diff and the question "correctness gaps only, at most 5, each with file:line and the triggering input", not Claude's findings. An outside finding is a lead: reproduce it in the real tree before fixing it.<!-- /plugin-only --> Fix each confirmed finding, then rerun step 1. A finding you do not fix is listed in the report with the reason.<!-- plugin-only --> A missing delegate plugin, a tool that is not installed, a user who declines the hook's prompt, or a tool failure is named in the report row as skipped; never create `~/.claude/delegation-consent`.<!-- /plugin-only -->
 
 ## 5. By what the change touches
 
 - hot: run `auditors:perf-auditor` on the changed functions; give it the input sizes and ask only for regressions and quadratic work. A finding over 2x on a real workload: fix it, or offer `/verify:speedup`.
-- boundary: run `/security-review`, and the outside review of the "Security" row of `/delegate:delegate` (same briefing and reporting rules as step 4).
+- boundary: run `/security-review`<!-- plugin-only -->, and the outside review of the "Security" row of `/delegate:delegate` (same briefing and reporting rules as step 4)<!-- /plugin-only -->.
 - visible: run it on the real surface (the project's run check, a device or emulator, the CLI on a known case) and paste what you saw.
 - docs: run `docs:doc-reviewer` on the changed docs; for a results doc then `docs:verifier` last.
 
 ## 6. Report and commit
 
-A table with one row per step: check, command or agent, result. Steps skipped, with the reason (for example "not hot: no loop over large inputs"). End the report with the line `verify-change: done`, on its own line; this plugin's Stop hook `remind_verify_change.py` counts a run only from that line. Never write it when a step failed or was skipped without a reason. If code changes after it, rerun steps 1 to 4 and end the new report with the line again. Then commit under the Git rules in CLAUDE.md; use `verify:commit-planner` only when the diff holds more than one task.
+A table with one row per step: check, command or agent, result. Steps skipped, with the reason (for example "not hot: no loop over large inputs"). End the report with the line `verify-change: done`, on its own line<!-- plugin-only -->; this plugin's Stop hook `remind_verify_change.py` counts a run only from that line<!-- /plugin-only -->. Never write it when a step failed or was skipped without a reason. If code changes after it, rerun steps 1 to 4 and end the new report with the line again. Then commit under the Git rules in CLAUDE.md; use `verify:commit-planner` only when the diff holds more than one task.
 
-Cost: steps 1 to 4 always run, step 2 possibly without agents; step 5 runs only what applies. Output, model and review-level rules that keep tokens down are in `~/.claude/guides/agents.md`, "Cost and context", when the starter from this repository is installed.
+Cost: steps 1 to 4 always run, step 2 possibly without agents; step 5 runs only what applies.<!-- plugin-only --> Output, model and review-level rules that keep tokens down are in `~/.claude/guides/agents.md`, "Cost and context", when the starter from this repository is installed.<!-- /plugin-only -->

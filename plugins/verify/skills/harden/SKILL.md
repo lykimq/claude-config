@@ -7,7 +7,7 @@ argument-hint: "[bugs|invariants|mutation|all] [path]"
 
 # Harden
 
-Arguments: the parts to run (default `all`, in the order below) and a scope (default the repository). Tools per language: the skill `/auditors:verify-tools`. The agents and that skill come from the auditors plugin; if it is not installed, say so and stop before step 1. Test rules (few tests, one behaviour each, shown to fail first) and the size rule that sends a large change to Plan mode are in the user's code rules (`~/.claude/rules/code.md` when the starter is installed).
+Arguments: the parts to run (default `all`, in the order below) and a scope (default the repository). Tools per language: the skill `/auditors:verify-tools`.<!-- plugin-only --> The agents and that skill come from the auditors plugin; if it is not installed, say so and stop before step 1. Test rules (few tests, one behaviour each, shown to fail first) and the size rule that sends a large change to Plan mode are in the user's code rules (`~/.claude/rules/code.md` when the starter is installed).<!-- /plugin-only -->
 
 Before editing, say which parts will run, which tools are installed and the rough cost, and list the tests you would add and delete. Adding a test dependency needs the user's OK; a list over the size rule goes through Plan mode.
 

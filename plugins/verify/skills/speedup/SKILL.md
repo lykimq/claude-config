@@ -9,7 +9,7 @@ argument-hint: "[target: function, module or command] [goal factor]"
 
 Arguments: the target and a goal factor (default: as fast as the steps allow). With no target, time each entry point once, pick the slowest, and confirm it with the user. The goal is a target, not a promise; the report gives the measured factor.
 
-Tools per language: the skill `/auditors:verify-tools`. The agent and that skill come from the auditors plugin; if it is not installed, say so and stop before step 1. A profiler or benchmark tool that is not installed: ask before installing it.
+Tools per language: the skill `/auditors:verify-tools`.<!-- plugin-only --> The agent and that skill come from the auditors plugin; if it is not installed, say so and stop before step 1.<!-- /plugin-only --> A profiler or benchmark tool that is not installed: ask before installing it.
 
 Steps:
 
