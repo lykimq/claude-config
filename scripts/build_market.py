@@ -17,7 +17,7 @@ MAX_FILES = 100
 MAX_BYTES = 5 * 1024 * 1024
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
 
-PLUGIN_NAMES = "auditors|verify|docs|research|delegate|config-audit|interview-me|git-safety|comment-limit"
+PLUGIN_NAMES = "|".join(sorted(p.name for p in PLUGINS.iterdir() if p.is_dir()))
 REF = re.compile(rf"(?<![\w-])(/?)({PLUGIN_NAMES}):([a-z][a-z-]*)")
 PLUGIN_ONLY_OPEN = "<!-- plugin-only -->"
 PLUGIN_ONLY_CLOSE = "<!-- /plugin-only -->"
@@ -79,7 +79,24 @@ LISTINGS = (
 )
 
 
+def split_ref(ref: str) -> tuple[str, str]:
+    plugin, name = ref.split(":")
+    return plugin, name
+
+
+def skill_dir(ref: str) -> Path:
+    plugin, name = split_ref(ref)
+    return PLUGINS / plugin / "skills" / name
+
+
+def agent_file(ref: str) -> Path:
+    plugin, name = split_ref(ref)
+    return PLUGINS / plugin / "agents" / f"{name}.md"
+
+
 def split_frontmatter(text: str, source: Path) -> tuple[dict[str, str], str]:
+    """Return the frontmatter fields and the body, with the frontmatter lines blanked
+    so that line numbers in the body match the file."""
     match = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
     if not match:
         raise SystemExit(f"{source}: no frontmatter at the top of the file")
@@ -88,21 +105,7 @@ def split_frontmatter(text: str, source: Path) -> tuple[dict[str, str], str]:
         key, sep, value = line.partition(":")
         if sep:
             fields[key.strip()] = value.strip()
-    return fields, text[match.end() :]
-
-
-def skill_dir(ref: str) -> Path:
-    plugin, name = ref.split(":")
-    return PLUGINS / plugin / "skills" / name
-
-
-def agent_file(ref: str) -> Path:
-    plugin, name = ref.split(":")
-    return PLUGINS / plugin / "agents" / f"{name}.md"
-
-
-def line_of(text: str, offset: int) -> int:
-    return text.count("\n", 0, offset) + 1
+    return fields, "\n" * match.group(0).count("\n") + text[match.end() :]
 
 
 @final
@@ -117,10 +120,8 @@ class SkillBuild:
         self.files: dict[str, bytes] = {}
         self.agents: set[str] = set()
 
-    def problem(
-        self, source: Path, text: str, offset: int, message: str, first_line: int
-    ) -> None:
-        line = line_of(text, offset) + first_line - 1
+    def problem(self, source: Path, text: str, offset: int, message: str) -> None:
+        line = text.count("\n", 0, offset) + 1
         self.problems.append(f"{source.relative_to(REPO)}:{line}: {message}")
 
     def read_shippable(self, path: Path) -> str | None:
@@ -134,44 +135,29 @@ class SkillBuild:
             self.problems.append(f"{rel}: not UTF-8 text")
             return None
 
-    def drop_plugin_only(self, text: str, source: Path, first_line: int) -> str:
-        is_open = False
-        for marker in re.finditer(f"{PLUGIN_ONLY_OPEN}|{PLUGIN_ONLY_CLOSE}", text):
-            if (marker.group(0) == PLUGIN_ONLY_OPEN) == is_open:
-                message = f"{marker.group(0)!r} is nested or has no partner"
-                self.problem(source, text, marker.start(), message, first_line)
-                break
-            is_open = not is_open
-        else:
-            if is_open:
-                self.problem(
-                    source, text, len(text), "plugin-only is never closed", first_line
-                )
+    def drop_plugin_only(self, text: str, source: Path) -> str:
         # Keep the newlines so the line numbers in problem messages stay true.
-        return PLUGIN_ONLY.sub(lambda m: "\n" * m.group(0).count("\n"), text)
-
-    def rewrite(self, text: str, source: Path, first_line: int = 1) -> str:
-        text = self.drop_plugin_only(text, source, first_line)
-        plugin = source.relative_to(PLUGINS).parts[0]
-        before = text
-        text = ROOT_PATH.sub(
-            lambda m: self.swap_path(m, plugin, source, before, first_line), before
-        )
-        before = text
-        text = REF.sub(lambda m: self.swap_ref(m, source, before, first_line), before)
-        for found in FORBIDDEN.finditer(text):
-            self.problem(
-                source,
-                text,
-                found.start(),
-                f"{found.group(0)!r} exists only on the author's machine or in a plugin",
-                first_line,
-            )
+        text = PLUGIN_ONLY.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+        # A marker left after pairing is nested, out of order or without a partner.
+        stray = re.search(f"{PLUGIN_ONLY_OPEN}|{PLUGIN_ONLY_CLOSE}", text)
+        if stray:
+            message = f"{stray.group(0)!r} is nested or has no partner"
+            self.problem(source, text, stray.start(), message)
         return text
 
-    def swap_ref(
-        self, match: re.Match[str], source: Path, text: str, first_line: int
-    ) -> str:
+    def rewrite(self, text: str, source: Path) -> str:
+        text = self.drop_plugin_only(text, source)
+        plugin = source.relative_to(PLUGINS).parts[0]
+        text = ROOT_PATH.sub(lambda m: self.swap_path(m, plugin, source), text)
+        text = REF.sub(lambda m: self.swap_ref(m, source), text)
+        for found in FORBIDDEN.finditer(text):
+            message = (
+                f"{found.group(0)!r} exists only on the author's machine or in a plugin"
+            )
+            self.problem(source, text, found.start(), message)
+        return text
+
+    def swap_ref(self, match: re.Match[str], source: Path) -> str:
         slash, ref_plugin, name = match.groups()
         ref = f"{ref_plugin}:{name}"
         if ref in self.listing.skills:
@@ -180,24 +166,16 @@ class SkillBuild:
             self.agents.add(ref)
             return name
         message = f"{match.group(0)!r} is a skill or agent that this ZIP does not hold"
-        self.problem(source, text, match.start(), message, first_line)
+        self.problem(source, match.string, match.start(), message)
         return match.group(0)
 
-    def swap_path(
-        self,
-        match: re.Match[str],
-        plugin: str,
-        source: Path,
-        text: str,
-        first_line: int,
-    ) -> str:
+    def swap_path(self, match: re.Match[str], plugin: str, source: Path) -> str:
         skill, rel = match.groups()
         if f"{plugin}:{skill}" in self.listing.skills:
             return f"../{skill}/{rel}"
-        target = PLUGINS / plugin / "skills" / skill / rel
-        if not target.is_file():
+        if not (PLUGINS / plugin / "skills" / skill / rel).is_file():
             message = f"{match.group(0)!r} points at a missing file"
-            self.problem(source, text, match.start(), message, first_line)
+            self.problem(source, match.string, match.start(), message)
             return match.group(0)
         return self.copy_shared(plugin, skill, rel)
 
@@ -216,37 +194,39 @@ class SkillBuild:
             return shared
         self.files[shared] = b""
         text = self.read_shippable(target)
-        if text is not None:
-            first_line = 1
-            if is_guide:
-                _, body = split_frontmatter(text, target)
-                first_line = text.count("\n", 0, len(text) - len(body)) + 1
-                text = body
-                for sibling in sorted(skill_root.rglob("*")):
-                    if sibling.name == "SKILL.md" and sibling != target:
-                        self.problems.append(
-                            f"{sibling.relative_to(REPO)}: a second SKILL.md would count as an extra skill"
-                        )
-                    elif sibling.is_file() and sibling != target:
-                        _ = self.copy_shared(
-                            plugin, skill, str(sibling.relative_to(skill_root))
-                        )
-            self.files[shared] = self.rewrite(text, target, first_line).encode()
+        if text is None:
+            return shared
+        if is_guide:
+            _, text = split_frontmatter(text, target)
+            self.copy_siblings(plugin, skill, target)
+        self.files[shared] = self.rewrite(text, target).lstrip("\n").encode()
         return shared
+
+    def copy_siblings(self, plugin: str, skill: str, guide: Path) -> None:
+        skill_root = guide.parent
+        for sibling in sorted(skill_root.rglob("*")):
+            if sibling == guide or not sibling.is_file():
+                continue
+            if sibling.name == "SKILL.md":
+                self.problems.append(
+                    f"{sibling.relative_to(REPO)}: a second SKILL.md would count as an extra skill"
+                )
+            else:
+                _ = self.copy_shared(
+                    plugin, skill, str(sibling.relative_to(skill_root))
+                )
 
     def add_agent(self, ref: str) -> None:
         source = agent_file(ref)
-        text = source.read_text()
-        fields, body = split_frontmatter(text, source)
+        fields, body = split_frontmatter(source.read_text(), source)
         for key in ("name", "tools"):
             if not fields.get(key):
                 self.problems.append(
                     f"{source.relative_to(REPO)}: no {key!r} line in the frontmatter"
                 )
-        first_line = text.count("\n", 0, len(text) - len(body)) + 1
-        rewritten = self.rewrite(body, source, first_line).lstrip()
+        rewritten = self.rewrite(body, source).lstrip()
         brief = f"# {fields.get('name', ref)}\n\nAllowed tools: {fields.get('tools', '')}\n\n{rewritten}"
-        self.files[f"references/agents/{ref.split(':')[1]}.md"] = brief.encode()
+        self.files[f"references/agents/{split_ref(ref)[1]}.md"] = brief.encode()
 
     def build(self) -> dict[str, bytes]:
         for path in sorted(self.source_dir.rglob("*")):
@@ -255,8 +235,8 @@ class SkillBuild:
                 rel = str(path.relative_to(self.source_dir))
                 self.files[rel] = self.rewrite(text, path).encode()
         added: set[str] = set()
-        while self.agents - added:
-            ref = min(self.agents - added)
+        while pending := self.agents - added:
+            ref = min(pending)
             added.add(ref)
             self.add_agent(ref)
         if added:
