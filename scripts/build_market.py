@@ -18,6 +18,8 @@ MAX_BYTES = 5 * 1024 * 1024
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
 # Other fields, such as argument-hint, belong to Claude Code and are not in the standard.
 STANDARD_FIELDS = ("name", "description")
+# The frontmatter reader takes one line per field, so a YAML block header has no text.
+BLOCK_SCALAR = re.compile(r"[|>][+-]?\d*[+-]?")
 
 PLUGIN_NAMES = "|".join(
     sorted(
@@ -113,7 +115,7 @@ def split_frontmatter(text: str, source: Path) -> tuple[dict[str, str], str]:
     fields: dict[str, str] = {}
     for line in match.group(1).splitlines():
         key, sep, value = line.partition(":")
-        if sep:
+        if sep and not line[0].isspace():
             fields[key.strip()] = value.strip()
     return fields, "\n" * match.group(0).count("\n") + text[match.end() :]
 
@@ -122,8 +124,9 @@ def standard_frontmatter(text: str, source: Path) -> str:
     """Return a SKILL.md with only the fields of the Agent Skills standard."""
     fields, body = split_frontmatter(text, source)
     for key in STANDARD_FIELDS:
-        if not fields.get(key):
-            raise SystemExit(f"{source}: no {key!r} line in the frontmatter")
+        value = fields.get(key, "")
+        if not value or BLOCK_SCALAR.fullmatch(value):
+            raise SystemExit(f"{source}: {key!r} needs a value on its own line")
     header = "".join(f"{key}: {fields[key]}\n" for key in STANDARD_FIELDS)
     body = body.lstrip("\n")
     return f"---\n{header}---\n\n{body}"
@@ -308,6 +311,16 @@ def write_zip(listing: Listing, files: dict[str, bytes]) -> Path:
     return target
 
 
+def remove_stale_zips(listing_names: set[str]) -> list[Path]:
+    """Delete the ZIPs in dist/ that no listing builds, and return them."""
+    stale = [
+        path for path in sorted(DIST.glob("*.zip")) if path.stem not in listing_names
+    ]
+    for path in stale:
+        path.unlink()
+    return stale
+
+
 def main(argv: list[str]) -> None:
     by_name = {listing.name: listing for listing in LISTINGS}
     unknown = [name for name in argv if name not in by_name]
@@ -318,6 +331,9 @@ def main(argv: list[str]) -> None:
         print(
             f"{write_zip(by_name[name], files).relative_to(REPO)}: {len(files)} files"
         )
+    if not argv:
+        for stale in remove_stale_zips(set(by_name)):
+            print(f"removed {stale.relative_to(REPO)}: not a listing")
 
 
 if __name__ == "__main__":

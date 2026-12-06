@@ -83,9 +83,39 @@ def test_skill_frontmatter_holds_only_standard_fields(listing) -> None:
             assert keys == list(build_market.STANDARD_FIELDS), f"{name}: {keys}"
 
 
-def test_skill_without_description_stops_the_build_and_names_the_file() -> None:
-    with pytest.raises(SystemExit, match="SKILL.md.*description"):
-        build_market.standard_frontmatter("---\nname: x\n---\nbody\n", Path("SKILL.md"))
+@pytest.mark.parametrize(
+    "header",
+    [
+        "name: x",
+        "name: x\ndescription:",
+        "name: x\ndescription: >\n  folded text",
+        "name: x\ndescription: >+\n  keep text",
+    ],
+    ids=["missing", "empty", "folded", "folded-keep"],
+)
+def test_skill_without_a_one_line_description_stops_the_build(header: str) -> None:
+    with pytest.raises(SystemExit, match="SKILL.md.*'description'"):
+        build_market.standard_frontmatter(
+            f"---\n{header}\n---\nbody\n", Path("SKILL.md")
+        )
+
+
+def test_indented_line_in_frontmatter_does_not_replace_a_field() -> None:
+    text = "---\nname: x\ndescription: real\n  description: other\n---\nbody\n"
+    fields, _ = build_market.split_frontmatter(text, Path("SKILL.md"))
+    assert fields["description"] == "real"
+
+
+def test_only_zips_that_no_listing_builds_are_removed(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(build_market, "DIST", tmp_path)
+    for name in ("doc-style.zip", "old-name.zip", "notes.txt"):
+        (tmp_path / name).touch()
+    removed = build_market.remove_stale_zips({"doc-style"})
+    assert [path.name for path in removed] == ["old-name.zip"]
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "doc-style.zip",
+        "notes.txt",
+    ]
 
 
 def test_missing_agent_stops_the_build_and_names_it() -> None:

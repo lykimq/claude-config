@@ -181,7 +181,7 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 
 ## Skill ZIPs for marketplaces
 
-A skill marketplace such as agensi.io takes skills but not plugins, hooks or agents. `scripts/build_market.py` builds one ZIP per listing (one marketplace product, with one or more skills) from the plugin sources into `dist/<listing>.zip`, which git ignores, so `plugins/` stays the only copy of each text. Table 1 lists the four listings.
+A skill marketplace such as agensi.io takes skills but not plugins, hooks or agents. `scripts/build_market.py` builds one ZIP per listing (one marketplace product, with one or more skills) from the plugin sources into `dist/<listing>.zip`, which git ignores, so `plugins/` stays the only copy of each text. A build with no argument also deletes any ZIP in `dist/` that no listing builds, so keep other files elsewhere. Table 1 lists the four listings.
 
 **Table 1: Listings and the skills in each.**
 
@@ -214,7 +214,7 @@ The build lists every problem it finds in a listing, then stops, when:
 - a file is a `.sh` script, sits in a `timer` folder or is not UTF-8 text;
 - a listing passes 100 files or 5 MB.
 
-It stops at once, without a list, for a `SKILL.md` or agent file with no frontmatter, a `SKILL.md` with no `name` or `description` line, a listed skill with no `SKILL.md`, or an unknown listing name.
+It stops at once, without a list, for a `SKILL.md` or agent file with no frontmatter, a `SKILL.md` whose `name` or `description` is not a one-line value, a listed skill with no `SKILL.md`, or an unknown listing name.
 
 `delegate` and `config-audit` are not built: they rely on a hook, scripts and a timer.
 
