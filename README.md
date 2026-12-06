@@ -214,7 +214,7 @@ The build lists every problem it finds in a listing, then stops, when:
 - a file is a `.sh` script, sits in a `timer` folder or is not UTF-8 text;
 - a listing passes 100 files or 5 MB.
 
-It stops at once, without a list, for a `SKILL.md` or agent file with no frontmatter, a listed skill with no `SKILL.md`, or an unknown listing name.
+It stops at once, without a list, for a `SKILL.md` or agent file with no frontmatter, a `SKILL.md` with no `name` or `description` line, a listed skill with no `SKILL.md`, or an unknown listing name.
 
 `delegate` and `config-audit` are not built: they rely on a hook, scripts and a timer.
 

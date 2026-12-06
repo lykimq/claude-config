@@ -74,6 +74,20 @@ def test_plugin_only_markers_that_do_not_pair_are_reported(text: str) -> None:
     assert any("no partner" in problem for problem in problems), problems
 
 
+@pytest.mark.parametrize("listing", LISTINGS, ids=NAMES)
+def test_skill_frontmatter_holds_only_standard_fields(listing) -> None:
+    for name, data in built(listing.name).items():
+        if name.endswith("/SKILL.md"):
+            header = data.decode().split("---\n")[1]
+            keys = [line.split(":")[0] for line in header.splitlines()]
+            assert keys == list(build_market.STANDARD_FIELDS), f"{name}: {keys}"
+
+
+def test_skill_without_description_stops_the_build_and_names_the_file() -> None:
+    with pytest.raises(SystemExit, match="SKILL.md.*description"):
+        build_market.standard_frontmatter("---\nname: x\n---\nbody\n", Path("SKILL.md"))
+
+
 def test_missing_agent_stops_the_build_and_names_it() -> None:
     without_agents = build_market.Listing("broken", ("verify:speedup",), ())
     with pytest.raises(SystemExit, match="perf-auditor"):

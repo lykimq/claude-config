@@ -125,7 +125,8 @@ def standard_frontmatter(text: str, source: Path) -> str:
         if not fields.get(key):
             raise SystemExit(f"{source}: no {key!r} line in the frontmatter")
     header = "".join(f"{key}: {fields[key]}\n" for key in STANDARD_FIELDS)
-    return f"---\n{header}---\n\n{body.lstrip(chr(10))}"
+    body = body.lstrip("\n")
+    return f"---\n{header}---\n\n{body}"
 
 
 @final
