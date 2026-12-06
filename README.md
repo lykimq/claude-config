@@ -170,8 +170,6 @@ cd ~/claude-config && ./install.sh
 
 `install.sh` copies `CLAUDE.md`, `rules/` (code, the four language rules, docs) and `guides/agents.md` into `~/.claude`, replacing your `~/.claude/CLAUDE.md`. Before it replaces a file that differs, it saves the old one under `~/.claude/backups/claude-config-<time>/`. It never replaces an existing `settings.json`; it writes `settings.json.new` for you to merge. That file allows `git add` and `git commit`, denies history-changing git commands as a second layer behind the hook, and adds notification hooks. `CLAUDE.md` is written in the first person, so edit its "Talking to me" section first.
 
-To change a plugin, make a private fork and add it as your marketplace for your own machines; an edit to an installed copy is lost at the next update. The [License](#license) lets you change it and share the changed copy; selling it needs my permission.
-
 <details>
 <summary>Upgrading from the copy-only install</summary>
 
