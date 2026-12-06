@@ -171,7 +171,7 @@ cd ~/claude-config && ./install.sh
 
 `install.sh` copies `CLAUDE.md`, `rules/` (code, the four language rules, docs) and `guides/agents.md` into `~/.claude`, replacing your `~/.claude/CLAUDE.md`. Before it replaces a file that differs, it saves the old one under `~/.claude/backups/claude-config-<time>/`. It never replaces an existing `settings.json`; it writes `settings.json.new` for you to merge. That file allows `git add` and `git commit`, denies history-changing git commands as a second layer behind the hook, and adds notification hooks. `CLAUDE.md` is written in the first person, so edit its "Talking to me" section first.
 
-To change a plugin, make a private fork and add it as your marketplace for your own machines; an edit to an installed copy is lost at the next update. The [License](#license) lets you change it for your own use; publishing, sharing or listing the changed copy needs my permission.
+To change a plugin, make a private fork and add it as your marketplace for your own machines; an edit to an installed copy is lost at the next update. The [License](#license) lets you change it and share the changed copy; selling it needs my permission.
 
 <details>
 <summary>Upgrading from the copy-only install</summary>
@@ -189,4 +189,4 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 
 ## License
 
-Free for any individual to install and use, for any purpose, on machines they use themselves, and to change for their own use. Without my written permission you may not share, publish, sell, rent or sublicense it, any part of it or a changed version, list any part of it on a public marketplace, include any part of it in another product or service, or install it for other people, as a company or team does for its staff. It is provided as is, with no warranty. The terms are in [LICENSE](LICENSE).
+MIT with the Commons Clause. Anyone can install, use, change and share it free of charge, including at work. Without my written permission you may not sell it: provide a product or service to others for a fee (hosting, consulting and support included) whose value comes entirely or substantially from this software. It is source-available, not open source. It is provided as is, with no warranty. The terms are in [LICENSE](LICENSE).
