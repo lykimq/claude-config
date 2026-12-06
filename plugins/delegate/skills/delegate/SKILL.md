@@ -35,6 +35,7 @@ A run sends HEAD, the uncommitted diff and every untracked file that git does no
 The main session keeps: design choices, data sources and patches, schema and data contracts, the decision on every finding, commits. A finding from an outside tool is a lead, not a fact: open the cited file and line, and reproduce or reject it before acting or reporting it.
 
 Hand out edit work when the brief can name the files, the pattern and the condition for done, a check tells right from wrong, and the work is long enough that brief plus review costs less than doing it (about 100 or more changed lines, or the same change in 5 or more places).
+
 ## When to ask for a review
 
 A review run costs about 35,000 tokens and 1.5 minutes at `codex standard`, about 56,000 tokens and 3 minutes at `codex heavy` (measured on a 4-file text diff, 2026-12-06), charged to the tool's plan. Ask for one only when the work is complex or a design choice needs a third reader: a new algorithm, parser, concurrency, data model or schema, an interface other code depends on, or a plan that commits the project to a design. Skip it for mechanical edits, renames, docs and diffs under about 50 lines of plain logic. Use `standard` by default; run `heavy` only when a `standard` answer left the question open or the user asks. Two tools in parallel only for a plan or a bug that two attempts did not solve.
