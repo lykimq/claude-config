@@ -3,6 +3,7 @@
 Deny rules match only a command's start; this guards against mistakes, not a hostile command.
 """
 
+import glob
 import json
 import os
 import posixpath
@@ -100,11 +101,16 @@ SHELLS = {
 }  # fmt: skip
 # Stands for the output of `$(...)`, backticks or `<(...)`, which the hook cannot know.
 SUBSTITUTED = "\0substituted\0"
+GLOB = re.compile(r"[*?]|\[[^\]]*\]")
 WRAPPERS = {
     "sudo", "env", "nohup", "timeout", "xargs", "nice", "ionice", "time", "command",
     "exec", "stdbuf", "uv", "uvx", "find", "parallel", "flock", "watch", "setsid",
-    "taskset", "chrt",
+    "taskset", "chrt", "builtin",
 }  # fmt: skip
+# Builtins that run text as commands, now or later.
+SCRIPT_BUILTINS = {"eval", "trap", "source", "."}
+# Programs the hook reads the words of; a glob or an option value must not hide one.
+WATCHED = {"git", "gh", *SCRIPT_BUILTINS, *SHELLS, *WRAPPERS}
 # Launchers that add words from stdin or inputs to the command: `xargs git` may push.
 ARGUMENT_LAUNCHERS = {"xargs", "parallel"}
 # Words that may come before a command's program.
@@ -127,8 +133,12 @@ ANSI_C_LETTERS = {
     "a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r",
     "t": "\t", "v": "\v", "\\": "\\", "'": "'", '"': '"', "?": "?",
 }  # fmt: skip
-# Characters a backslash escapes inside double quotes; before any other it stays.
+# Characters a backslash escapes inside double quotes, and in an unquoted heredoc body;
+# before any other it stays.
 DOUBLE_QUOTE_ESCAPES = '$`"\\'
+HEREDOC_ESCAPES = "$`\\"
+# Script files that are stdin or an fd a heredoc may feed (`/dev/stdin`, `/dev/fd/3`).
+STDIN_FILE = re.compile(r"/+(dev/stdin|dev/fd/[^/]+|proc/[^/]+/fd/[^/]+)", re.DOTALL)
 
 
 def is_long(name: str, option: str) -> bool:
@@ -248,6 +258,7 @@ SCRIPT = grammar(
 # Options of `env` (GNU, uutils) that take a value; `-S` is a command line it splits into
 # words, `-f` a file of variables the hook cannot see.
 ENV = grammar(short="uCSaf", long="--unset --chdir --split-string --argv0 --file")
+ENV_ESCAPE = re.compile(r"(\\.|')", re.DOTALL)
 # Long options of launchers that take the next word as their value (`env --unset FOO`);
 # a long flag such as `uv run --frozen` takes none, so the next word is the program.
 LAUNCHER_LONG_VALUES = ENV.long | {
@@ -864,6 +875,7 @@ class Scanner:
     def quoted(self, i: int, end: str, limit: int) -> tuple[int, str]:
         """Scan double-quoted text (end '"') or an unquoted heredoc body (end '') up to limit."""
         text = self.text
+        escapes = DOUBLE_QUOTE_ESCAPES if end else HEREDOC_ESCAPES
         out: list[str] = []
         while i < limit:
             c = text[i]
@@ -872,7 +884,7 @@ class Scanner:
             if c == "\\":
                 following = text[i + 1 : i + 2]
                 if following != "\n":  # a backslash-newline joins the lines
-                    escaped = following in DOUBLE_QUOTE_ESCAPES
+                    escaped = following in escapes
                     out.append(following if escaped else c + following)
                 i += 2
             elif text.startswith("$(", i):
@@ -913,7 +925,8 @@ class Scanner:
     def heredoc(
         self, i: int, delimiter: str, quoted: bool, dash: bool
     ) -> tuple[int, str]:
-        """Skip a heredoc body at i: (index after, body); an unquoted one runs substitutions."""
+        """Skip a heredoc body at i: (index after, body as the reader gets it); an unquoted
+        one runs substitutions and loses the backslash of `\\$`."""
         text, start = self.text, i
         body_end = after = -1
         while i < len(text):
@@ -927,9 +940,10 @@ class Scanner:
         # `((x<<1))` also looks like an opener; the lines after it must not be skipped.
         if after < 0:
             raise ValueError(f"heredoc {delimiter!r} has no end line")
-        if not quoted:
-            _ = self.quoted(start, "", body_end)
-        return after, text[start:body_end]
+        if quoted:
+            return after, text[start:body_end]
+        _, body = self.quoted(start, "", body_end)
+        return after, body
 
 
 def ansi_c(body: str) -> str:
@@ -971,6 +985,11 @@ def nested_scripts(words: list[str], stdin: list[str]) -> list[str]:
     if basename(words[0]) not in WRAPPERS:
         return runs(program_name(words[0]), words[1:], stdin, is_program=True)
     scripts = launcher_scripts(words)
+    # `builtin source /dev/stdin`, `command trap '...' X`: a builtin the shell itself runs.
+    launched = launched_index(words)
+    if launched < len(words) and words[launched] in SCRIPT_BUILTINS:
+        name, args = words[launched], words[launched + 1 :]
+        return scripts + runs(name, args, stdin, is_program=True)
     # A wrapper's own options and values come first: take the first shell or eval after it.
     for at, word in enumerate(words[1:], 1):
         if program_name(word) in SHELLS or word == "eval":
@@ -1003,7 +1022,7 @@ def launcher_scripts(words: list[str]) -> list[str]:
             for split in values(options, "-S", "--split-string"):
                 at = next(j for j, w in enumerate(rest) if w.endswith(split))
                 after = [shlex.quote(w) for w in rest[at + 1 :]]
-                scripts.append(" ".join(["env", split, *after]))
+                scripts.append(" ".join(["env", env_split(split), *after]))
             if scripts:
                 return scripts
         if basename(word) == "flock":  # `-c` may follow the lock file
@@ -1011,6 +1030,30 @@ def launcher_scripts(words: list[str]) -> list[str]:
             if command:
                 return command[-1:]
     return []
+
+
+def env_split(text: str) -> str:
+    """An `env -S` string as shell text: outside single quotes `\\_` breaks words and `\\c`
+    ends the string."""
+    out: list[str] = []
+    single = False
+    for part in ENV_ESCAPE.split(text):  # odd parts are escapes and quotes
+        single = single != (part == "'")
+        if not single and part == "\\c":
+            break
+        out.append(" " if not single and part == "\\_" else part)
+    return "".join(out)
+
+
+def glob_runs_watched(word: str, cwd: str) -> bool:
+    """True when a glob as the program matches a WATCHED program on disk (`/usr/bin/gi?`)."""
+    if not GLOB.search(basename(word)):
+        return False
+    paths = glob.glob(posixpath.join(cwd, expand(word, cwd)))
+    return any(
+        basename(p) in WATCHED and os.path.isfile(p) and os.access(p, os.X_OK)
+        for p in paths
+    )
 
 
 def tool_name(word: str) -> str:
@@ -1029,7 +1072,15 @@ def runs(name: str, args: list[str], stdin: list[str], is_program: bool) -> list
     of its heredocs and here-strings, all checked since the hook does not track which wins."""
     if name == "eval":
         return [" ".join(args)]
-    if name == "script":
+    if name == "trap":
+        # `trap 'cmd' SIG...` runs cmd later; one operand alone names a signal to reset.
+        options, operands = parse(args, Grammar(), stop_at_operand=True)
+        listed = has(options, "-l", "-p", "-P")
+        return operands[:1] if len(operands) > 1 and not listed else []
+    if name in (".", "source"):
+        files = parse(args, grammar(short="p"), stop_at_operand=True)[1]  # `-p PATH`
+        scripts = script_file(files[0]) if files else []
+    elif name == "script":
         # getopt finds `-c` among all its words; without it, the shell it starts reads stdin.
         options = parse(args, SCRIPT)[0]
         if has(options, "-h", "--help", "-V", "--version"):
@@ -1080,8 +1131,20 @@ def shell_scripts(args: list[str]) -> list[str] | None:
     if command:
         return args[k : k + 1]  # later words are $0, $1...: data
     if k < len(args) and not reads_stdin:
-        return []  # a script file: its own words are data, what it runs is not seen
+        return script_file(args[k])
     return None
+
+
+def script_file(path: str) -> list[str] | None:
+    """[] for a script file, whose own words are data and whose commands are not seen;
+    None when the file is stdin; ValueError when a substitution gives it (`<(...)`)."""
+    if STDIN_FILE.fullmatch(posixpath.normpath(path)):
+        return None
+    if path == SUBSTITUTED:
+        raise ValueError(
+            "a script comes from a substitution, which git-safety cannot see"
+        )
+    return []
 
 
 def launched_index(words: list[str]) -> int:
@@ -1106,7 +1169,7 @@ def launched_index(words: list[str]) -> int:
                     (re.fullmatch(r"-[A-Za-z]", word) or word in LAUNCHER_LONG_VALUES)
                     and not value.startswith("-")
                     and not ASSIGNMENT.fullmatch(value)
-                    and tool_name(value) not in ("git", "gh")
+                    and tool_name(value) not in WATCHED  # `command -p trap '...' X`
                     and basename(value) not in WRAPPERS
                 ):
                     k += 1
@@ -1160,6 +1223,8 @@ def tool_calls(words: list[str], cwd: str) -> list[Verdict]:
         elif program and feeder and (name in SHELLS or name == "eval"):
             verdict = None  # `xargs -I{} sh -c '{}'`
         else:
+            if program and glob_runs_watched(word, cwd):
+                verdicts.append(ask(f"a program named by a glob: {word}"))
             continue
         if program and feeder and not (verdict and verdict[0] == "deny"):
             verdict = ask(f"{name} with arguments added by {feeder}")
@@ -1167,6 +1232,19 @@ def tool_calls(words: list[str], cwd: str) -> list[Verdict]:
         if verdict and (verdict[0] == "deny" or program):
             verdicts.append(verdict)
     return verdicts
+
+
+def unchecked(err: ValueError) -> Verdict:
+    """An ask for a script the hook cannot read, so that a deny elsewhere still wins."""
+    return ask(f"git-safety could not check: {err}")
+
+
+def checked(script: str, cwd: str) -> Verdict | None:
+    """check() on a nested script; one it cannot parse asks."""
+    try:
+        return check(script, cwd)
+    except ValueError as err:
+        return unchecked(err)
 
 
 def check(command: str, cwd: str = "") -> Verdict | None:
@@ -1185,8 +1263,12 @@ def check(command: str, cwd: str = "") -> Verdict | None:
         starts = [0, *find_exec_starts(words)]
         verdicts = [check_assignments(words[at:]) for at in starts]
         for at in starts:  # only the outer command reads the heredocs
-            scripts = nested_scripts(words[at:], stdin if at == 0 else [])
-            verdicts += [check(script, cwd) for script in scripts]
+            try:
+                scripts = nested_scripts(words[at:], stdin if at == 0 else [])
+            except ValueError as err:
+                verdicts.append(unchecked(err))
+                continue
+            verdicts += [checked(script, cwd) for script in scripts]
         verdicts += tool_calls(words, cwd)
         for verdict in verdicts:
             if verdict and verdict[0] == "deny":

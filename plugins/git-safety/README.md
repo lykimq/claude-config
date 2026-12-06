@@ -52,19 +52,22 @@ It finds the call and the option in any position:
 - after `cd x &&`, `;`, `|`, a new line (lines joined with a trailing `\` count as one), or a redirection (`2>&1`);
 - after quotes are read as bash reads them: `$'\x67it'` and `$'\147it'` are `git` (`\u` and `\U` escapes are decoded too), `$"git"` is `git`, and a `\` before a new line inside `"..."` joins the lines (`"gi\` then `t"` is `git`);
 - after the options git takes before the subcommand (`git -C dir push`);
-- inside `$(...)`, backticks (nested ones too), `<(...)`, `>(...)` and `eval`;
+- inside `$(...)`, backticks (nested ones too), `<(...)` and `>(...)`;
+- in `eval` and `trap '...' SIG`, also after `builtin` or `command`;
 - in a script given to a shell; a shell given several heredocs or here-strings has each body checked:
-  - bash and other POSIX shells: with `-c` after any options (`bash -euo pipefail -c '...'`, `bash -co pipefail '...'`, `bash --rcfile f -c '...'`), as a heredoc (`bash <<'EOF'`) or as a here-string (`bash <<< '...'`);
+  - bash and other POSIX shells: with `-c` after any options (`bash -euo pipefail -c '...'`, `bash -co pipefail '...'`, `bash --rcfile f -c '...'`), a heredoc (`bash <<'EOF'`) or a here-string (`bash <<< '...'`);
+  - a script file that is stdin (`/dev/stdin`, `/dev/fd/N`, `/proc/<pid>/fd/N`), which a heredoc may feed;
   - fish: `-c` or `--command`, and `-C` or `--init-command`, which runs before the rest;
   - `script` (which records a shell session): `-c` or `--command` anywhere among its words, or without `-c` a heredoc, which the shell it starts reads;
+- in a script given to `.` or `source` as a file that is stdin (`source /dev/stdin <<< '...'`), also after `builtin` or `command`;
 - with the shell or `eval` after `VAR=1` or a shell keyword (`KEYWORDS` in the hook: `do`, `then`, `if`, `{`, `coproc` ...), or as the first shell or `eval` after a launcher (`WRAPPERS`: `sudo`, `env`, `xargs`, `timeout`, `find`, `uv`, `uvx`, `setsid` ...);
-- in the script of `env -S '...'`, read as more arguments of env (`env -S '-i GIT_DIR=x git'`) with the words after it added as env adds them (`env -S 'git' push` runs `git push`), and of `flock <lock> -c '...'` (also `-iS`, `--split-string=`, `--command=`, and after another launcher);
+- in the script of `env -S '...'`, read as more arguments of env (`env -S '-i GIT_DIR=x git'`) with the words after it added as env adds them (`env -S 'git' push` runs `git push`); inside the string, `\_` outside env's own single quotes is a word break and `\c` ends the string. The same applies to `flock <lock> -c '...'` (also `-iS`, `--split-string=`, `--command=`, and after another launcher);
 - in what `watch` runs through `sh -c` (its words after its options, joined; with `-x` its words are read as a command, so `watch -x env -S '...'` is checked too) and in each word of `parallel` that is not an option and holds a blank or `;`, `&`, `|`, since any of them may be the command it runs through a shell. In a command that starts with a launcher, `env` and `flock` scripts are checked at any later position, and `watch` and `parallel` only among the launchers before the program. The same applies to each `find -exec` command;
 - in bundled short options (`-nm`, `-am`) and in long options shortened to a prefix of one letter or more (`--am`, `git add --a`), since git takes a unique prefix as the whole option.
 
 Three more rules decide what counts as a call:
 
-- Heredoc bodies: any other heredoc body (the lines between `<<EOF` and `EOF`) is not read as commands, so a commit message may name these commands; with an unquoted `<<EOF` its `$(...)` and backticks are still checked, since the shell runs them.
+- Heredoc bodies: any other heredoc body (the lines between `<<EOF` and `EOF`) is not read as commands, so a commit message may name these commands; with an unquoted `<<EOF` its `$(...)` and backticks are still checked, since the shell runs them, and a body given to a shell is checked as the shell gets it, after bash removes the `\` of `\$`, `` \` `` and `\\`.
 - Words, not meaning: the hook reads words, not what git will do, so `echo git push` is denied too. A relative path such as `vendor/git` in an argument is a folder, not git; as the program (`tools/git push`), and anywhere as `/usr/bin/git`, `./git`, `../bin/git`, `~/bin/git` or `$HOME/bin/git`, it is git. A program named by a substitution (`$(command -v git) push`) asks.
 - Asking: an unknown call asks only when `git` or `gh` is the command's program. That includes the program after launchers, their options and values, and `VAR=x` words (`timeout -s KILL 5 git x`, `sudo -u root git x`, `env --unset FOO git x`, `env LC_ALL=C git x`, `uv run git x`), after the lock file of `flock` (`flock -w 5 /tmp/l git x`), and after each `-exec`, `-execdir`, `-ok` or `-okdir` of `find`, where `VAR=x` words are checked too. So `grep -rn git docs` and `uv run pytest -k git` run without a prompt.
 
@@ -79,7 +82,9 @@ Besides unknown calls, the hook asks you when it cannot see enough:
 - `GIT_CONFIG_GLOBAL=/dev/null` or `GIT_CONFIG_NOSYSTEM` set for a program that is not git (`GIT_CONFIG_GLOBAL=/dev/null uv run pytest`), since it may run git;
 - `git fetch` with a refspec that names a destination (`src:dst`), or with `--stdin`, which reads refspecs the hook cannot see;
 - a `gh` call with an unknown option before its group or action, since the option may take the next word as its value (`gh pr -A view merge 1` may run `merge`); a denied action is still denied;
-- a shell run directly (not through a launcher) that reads its script from stdin (`echo ... | bash`, `bash < file`);
+- a shell, `.` or `source` run directly (not through a launcher) that reads its script from stdin with no heredoc or here-string (`echo ... | bash`, `bash < file`, `echo ... | bash /dev/stdin`, `source /dev/stdin`);
+- a shell, `.` or `source` whose script file is a process substitution, also after a launcher (`bash <(...)`, `sudo bash <(...)`, `source <(...)`); in this and the case above, a denied call later in the command is still denied;
+- a program word with a glob that matches git, gh, a shell, a launcher or another program the hook reads, as an executable file on disk (`/usr/bin/gi? push`); a `case` pattern such as `*.py)` passes when it matches no such file;
 - a path for `git add`, `git commit` or `git rm` that a substitution may turn into a whole tree (`git add $(git diff --name-only)`; `"$(pwd)/src/a.py"` is fine), and `--pathspec-from-file` on those three.
 
 ## What it does not catch
@@ -88,7 +93,8 @@ It guards against mistakes, not a hostile command. It does not see:
 
 - a command that runs while the hook cannot: if `python3` is missing or the hook takes more than 20 s, the command runs unchecked;
 - scripts that call git (including `bash script.sh`), and commands `parallel` reads from stdin (`echo 'git push' | parallel`) or splits over several quoted words (`parallel "git -C x" frob ::: a`);
-- commands built from variables (`g=git; $g push`);
+- commands built from variables: a program (`g=git; $g push`, `${x:-git} push`, `g$@it push`), an option or a path (`git -c $key=x commit`, `git add $dir`);
+- a script file given as a relative path that resolves to stdin (`bash ../../dev/stdin <<< '...'`), which runs unchecked;
 - what an alias from `~/.gitconfig` runs (the hook asks about it but cannot tell you what it does);
 - an unknown git call after a launcher argument the hook does not recognise (`taskset ff git x`): a denied call there is still denied, but an unknown one runs without a prompt. Recognised arguments are options, numbers with an optional `s`, `m`, `h` or `d`, `infinity`, hex numbers starting `0x`, `run`, `exec` and `VAR=x` (`LAUNCHER_ARG` in the hook);
 - a shell, `env -S` or `flock -c` script run by a program that is not a launcher (`strace env -S '...'`);
