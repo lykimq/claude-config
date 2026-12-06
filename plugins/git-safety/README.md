@@ -120,6 +120,18 @@ It does not see:
 
 Those are left to the rules in the starter `CLAUDE.md` (see [Starter](../../README.md#starter)). The deny rules in the starter `settings.json` stay as a second layer; a rule such as `Bash(git commit --amend*)` matches only a command that starts with that text, so `git commit -m x --amend` passes it.
 
+## Read-only agents
+
+The agents in the `auditors`, `docs` (except `doc-writer`), `research` and `verify` plugins have no Edit or Write tool. All keep Bash to run checks except `codebase-guide` and `researcher`, which have none. A second hook, `hooks/readonly_agents.py`, runs before each Bash command. It reads the `agent_type` field of the hook input and, when the call comes from one of those agents, denies:
+
+- a redirect to a file (`>`, `>>`, `>|`), except to `/dev/null`, `/dev/stderr`, `/dev/stdout`, `/dev/tty` and `2>&1` and similar;
+- `tee`, `rm`, `rmdir`, `mv`, `cp`, `touch`, `mkdir`, `truncate`, `chmod`, `chown`, `ln`, `install`, `shred`, `unlink`, `rsync`, `patch`, `dd of=`, `sed -i`, `perl -i`, `find -delete` and `find -fprint`;
+- `git add`, `commit`, `rm`, `mv`, `restore`, `apply` and `stash`, except `git stash list`, `git stash show` and `git apply --check`;
+- the same inside `find -exec` and inside a `bash -c` (or `sh`, `zsh`, `dash`) script, to 3 levels;
+- a `python -c` script with `write_text`, `write_bytes`, `unlink`, `rmtree`, `shutil`, `subprocess`, `os.remove`, `os.rename`, `os.replace`, `os.system`, `mkdir`, `touch` or `open` in a write mode.
+
+`perf-auditor` may also write under `target/`, `.pytest_cache/` and `build/`. A command the hook fails to parse or check asks. A denied agent sees "Report the finding instead, or ask the main session to run it." The main session and `doc-writer` are not checked. Like the git hook it guards against mistakes: a script file or a variable can still hide a write, and a harmless command can be denied (a heredoc body that holds `rm x` reads as a command).
+
 ## Tests
 
-Only in a clone of the repository, not in a marketplace install: from the repository root, `python3 -I -B -m pytest -p no:cacheprovider tests/` (needs pytest) checks that sample commands are denied, passed or put to you as a question.
+Only in a clone of the repository, not in a marketplace install: from the repository root, `python3 -I -B -m pytest -p no:cacheprovider tests/` (needs pytest) checks that sample commands are denied, passed or put to you as a question, for both hooks.

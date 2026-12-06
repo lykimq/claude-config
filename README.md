@@ -80,7 +80,7 @@ The size is kept by a rule of its own: a detail goes to a path-scoped rule or a 
 
 ## How the work is checked
 
-- Separate writer and reviewers: the review agents have only Read, Grep, Glob and Bash (no Edit or Write), and their prompt forbids editing, so a finding is reported and the code stays as it was. They are briefed with the code and the spec, not with Claude's conclusion.
+- Separate writer and reviewers: the review agents have no Edit or Write tool, and their prompt forbids editing, so a finding is reported and the code stays as it was. Most keep Bash to run checks, so with `git-safety` installed a hook denies shell writes from them ([list](plugins/git-safety/README.md#read-only-agents)); `codebase-guide` and `researcher` have no Bash at all. They are briefed with the code and the spec, not with Claude's conclusion.
 - A second vendor: Codex and Antigravity review plans and debugging, and Codex reviews security-relevant diffs, because a second model sees mistakes that Claude's reading shares with its earlier reasoning. Their findings are leads; Claude opens the cited line before acting.
 - Tests that can fail: a new test must fail without the change. `/verify:harden` adds property tests (random inputs checked against a rule) and mutation testing (small bugs planted to see whether a test notices), which catch tests that pass no matter what.
 - Same behaviour, measured speed: `/verify:speedup` compares old and new output on the same inputs and keeps only gains a benchmark measures.
@@ -117,7 +117,7 @@ After the writer's own pass, a reviewer and a verifier that cannot edit check th
 | :--- | :--- |
 | `verify` | `/verify:verify-change`, `/verify:harden`, `/verify:speedup`, `/verify:shrink`, `commit-planner` (splits a diff holding several tasks into commits), the Stop hook |
 | `auditors` | Read-only security, design, code, test, docs and perf auditors, `invariant-finder` (lists the invariants code relies on, for `harden`), `/auditors:audit`, `/auditors:verify-tools` |
-| `git-safety` | The hook that denies git and gh commands that delete work or change history, and asks about unknown ones ([README](plugins/git-safety/README.md)) |
+| `git-safety` | The hook that denies git and gh commands that delete work or change history, and asks about unknown ones; a second hook denies shell writes from the read-only agents ([README](plugins/git-safety/README.md)) |
 | `delegate` | `/delegate:delegate`: briefs for `agy` (Antigravity), `codex` (Codex CLI) and `vibe` (Mistral Vibe), in edit or review mode |
 | `docs` | `doc-writer`, `doc-reviewer`, `verifier`, `doc-style` |
 | `research` | `researcher`, `statistician`, `codebase-guide` (explains an unfamiliar repository), a hook that flags paper citations in code comments |

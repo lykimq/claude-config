@@ -1,7 +1,7 @@
 ---
 name: codebase-guide
 description: Explains an unfamiliar codebase from its source - entry points, structure and the code path behind a behaviour - and states only what the inspected files show. Use when starting on a new repository or asking where something lives. It does not review or suggest changes; for that use the auditors.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob
 model: sonnet
 effort: medium
 color: cyan

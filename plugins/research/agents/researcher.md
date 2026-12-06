@@ -1,7 +1,7 @@
 ---
 name: researcher
 description: Finds and reads papers and other sources on a question, and reports what each source states, with exact quotes and locations. Use before designing an experiment, when comparing results with the literature, or to check a citation. Give it the question and any papers already known.
-tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
+tools: Read, Grep, Glob, WebSearch, WebFetch
 model: opus
 effort: medium
 color: blue
