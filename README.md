@@ -196,7 +196,7 @@ A plain skill is a folder with a `SKILL.md`. It needs no plugin, hook or agent r
 python3 scripts/build_market.py [package ...]
 ```
 
-With no argument it builds all four packages in order, and it prints each ZIP path with its file count. A package with a problem writes no ZIP; the packages built before it stay in `dist/`, and an older ZIP of the failing package stays too. The ZIP of `doc-style` holds:
+With no argument it builds all four packages and prints each ZIP path with its file count. Each skill folder in a ZIP holds its `SKILL.md`, the files that skill ships with, and its agent briefs in `references/agents/`. The ZIP of `doc-style` holds:
 
 ```text
 doc-style/SKILL.md
@@ -204,26 +204,6 @@ doc-style/ai-writing-signs.md
 doc-style/results.md
 doc-style/references/agents/verifier.md
 ```
-
-The build changes the text to fit a ZIP:
-
-- A `SKILL.md` keeps only its `name` and `description` lines in the frontmatter (the block between `---` lines at the top). Other fields, such as `argument-hint`, belong to Claude Code and are dropped.
-- Each agent that a skill's text names as `plugin:name` (plugin name, colon, skill or agent name) becomes a brief in that skill's `references/agents/`. So does an agent named inside a brief.
-- A brief starts with an "Allowed tools" line, because a plain skill cannot enforce a tool list. The skill's `SKILL.md` gets a short "Subagent briefs" section that says how to use the briefs.
-- A `plugin:name` reference to a skill or agent in the package becomes the bare name, so `docs:doc-style` reads `doc-style`.
-- A `${CLAUDE_PLUGIN_ROOT}` path into a skill of the same package becomes `../<skill>/...`. A path into a skill outside the package copies that file into `references/<skill>/`, and the rest of that skill's files too when the path names its `SKILL.md`.
-- Text that only makes sense inside a plugin sits between `<!-- plugin-only -->` and `<!-- /plugin-only -->`, which the plugin keeps and the ZIP drops.
-
-The build lists every problem it finds in a package, then stops, when:
-
-- a skill refers to a skill or agent that is not in this package's skills or agents, or a path points at a missing file;
-- a copied skill holds a second `SKILL.md`, which would count as an extra skill in the ZIP;
-- a `plugin-only` marker has no partner, or an agent has no `name` or `tools` line;
-- text outside `plugin-only` markers mentions a plugin, a hook, `~/.claude`, `delegation-consent` or a `${CLAUDE_...}` variable;
-- a file is a `.sh` script, sits in a `timer` folder or is not UTF-8 text;
-- a package passes 100 files or 5 MB.
-
-It stops at once, without a list, for a `SKILL.md` or agent file with no frontmatter, a `SKILL.md` whose `name` or `description` is not a one-line value, a listed skill with no `SKILL.md`, or an unknown package name.
 
 ## Requirements
 
