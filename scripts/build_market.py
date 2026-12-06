@@ -16,6 +16,8 @@ DIST = REPO / "dist"
 MAX_FILES = 100
 MAX_BYTES = 5 * 1024 * 1024
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
+# Other fields, such as argument-hint, belong to Claude Code and are not in the standard.
+STANDARD_FIELDS = ("name", "description")
 
 PLUGIN_NAMES = "|".join(
     sorted(
@@ -114,6 +116,16 @@ def split_frontmatter(text: str, source: Path) -> tuple[dict[str, str], str]:
         if sep:
             fields[key.strip()] = value.strip()
     return fields, "\n" * match.group(0).count("\n") + text[match.end() :]
+
+
+def standard_frontmatter(text: str, source: Path) -> str:
+    """Return a SKILL.md with only the fields of the Agent Skills standard."""
+    fields, body = split_frontmatter(text, source)
+    for key in STANDARD_FIELDS:
+        if not fields.get(key):
+            raise SystemExit(f"{source}: no {key!r} line in the frontmatter")
+    header = "".join(f"{key}: {fields[key]}\n" for key in STANDARD_FIELDS)
+    return f"---\n{header}---\n\n{body.lstrip(chr(10))}"
 
 
 @final
@@ -241,7 +253,10 @@ class SkillBuild:
             text = self.read_shippable(path) if path.is_file() else None
             if text is not None:
                 rel = str(path.relative_to(self.source_dir))
-                self.files[rel] = self.rewrite(text, path).encode()
+                text = self.rewrite(text, path)
+                if rel == "SKILL.md":
+                    text = standard_frontmatter(text, path)
+                self.files[rel] = text.encode()
         added: set[str] = set()
         while pending := self.agents - added:
             ref = min(pending)
