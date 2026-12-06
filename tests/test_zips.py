@@ -1,4 +1,4 @@
-"""The marketplace ZIPs hold only what a skill listing may carry, and a missing agent stops the build."""
+"""The skill ZIPs hold only what a plain skill may carry, and a missing agent stops the build."""
 
 import functools
 import importlib.util
@@ -10,27 +10,27 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location(
-    "build_market", REPO / "scripts" / "build_market.py"
+    "build_zips", REPO / "scripts" / "build_zips.py"
 )
 assert spec and spec.loader
-build_market = importlib.util.module_from_spec(spec)
-sys.modules["build_market"] = build_market
-spec.loader.exec_module(build_market)
+build_zips = importlib.util.module_from_spec(spec)
+sys.modules["build_zips"] = build_zips
+spec.loader.exec_module(build_zips)
 
-LISTINGS = build_market.LISTINGS
+PACKAGES = build_zips.PACKAGES
 built = functools.cache(
-    lambda name: build_market.build_listing(next(i for i in LISTINGS if i.name == name))
+    lambda name: build_zips.build_package(next(i for i in PACKAGES if i.name == name))
 )
 GLUED_SENTENCES = re.compile(r"[a-z`)]\.[A-Z][a-z]")
-NAMES = [item.name for item in LISTINGS]
+NAMES = [item.name for item in PACKAGES]
 
 
-@pytest.mark.parametrize("listing", LISTINGS, ids=NAMES)
-def test_listing_has_one_skill_file_per_skill_and_no_glued_sentences(listing) -> None:
-    files = built(listing.name)
+@pytest.mark.parametrize("package", PACKAGES, ids=NAMES)
+def test_package_has_one_skill_file_per_skill_and_no_glued_sentences(package) -> None:
+    files = built(package.name)
     skill_files = [name for name in files if name.endswith("/SKILL.md")]
-    assert len(skill_files) == len(listing.skills), (
-        f"{listing.name}: SKILL.md files {skill_files}"
+    assert len(skill_files) == len(package.skills), (
+        f"{package.name}: SKILL.md files {skill_files}"
     )
     for name, data in files.items():
         assert b"plugin-only" not in data, f"{name} still holds a plugin-only marker"
@@ -40,14 +40,14 @@ def test_listing_has_one_skill_file_per_skill_and_no_glued_sentences(listing) ->
         )
 
 
-@pytest.mark.parametrize("listing", LISTINGS, ids=NAMES)
-def test_listing_names_no_slash_command_it_does_not_hold(listing) -> None:
-    held = {build_market.split_ref(ref)[1] for ref in listing.skills}
-    sold = {build_market.split_ref(ref)[1] for item in LISTINGS for ref in item.skills}
-    for name, data in built(listing.name).items():
+@pytest.mark.parametrize("package", PACKAGES, ids=NAMES)
+def test_package_names_no_slash_command_it_does_not_hold(package) -> None:
+    held = {build_zips.split_ref(ref)[1] for ref in package.skills}
+    sold = {build_zips.split_ref(ref)[1] for item in PACKAGES for ref in item.skills}
+    for name, data in built(package.name).items():
         for command in re.findall(r"(?<![\w/`.-])/([a-z][a-z-]+)", data.decode()):
             assert command not in sold - held, (
-                f"{name} points at /{command}, not in {listing.name}"
+                f"{name} points at /{command}, not in {package.name}"
             )
 
 
@@ -68,19 +68,19 @@ def test_copied_skill_brings_the_files_it_names() -> None:
 )
 def test_plugin_only_markers_that_do_not_pair_are_reported(text: str) -> None:
     problems: list[str] = []
-    skill_dir = build_market.PLUGINS / "verify" / "skills" / "speedup"
-    build = build_market.SkillBuild(LISTINGS[0], skill_dir, problems)
+    skill_dir = build_zips.PLUGINS / "verify" / "skills" / "speedup"
+    build = build_zips.SkillBuild(PACKAGES[0], skill_dir, problems)
     build.drop_plugin_only(text, skill_dir / "SKILL.md")
     assert any("no partner" in problem for problem in problems), problems
 
 
-@pytest.mark.parametrize("listing", LISTINGS, ids=NAMES)
-def test_skill_frontmatter_holds_only_standard_fields(listing) -> None:
-    for name, data in built(listing.name).items():
+@pytest.mark.parametrize("package", PACKAGES, ids=NAMES)
+def test_skill_frontmatter_holds_only_standard_fields(package) -> None:
+    for name, data in built(package.name).items():
         if name.endswith("/SKILL.md"):
             header = data.decode().split("---\n")[1]
             keys = [line.split(":")[0] for line in header.splitlines()]
-            assert keys == list(build_market.STANDARD_FIELDS), f"{name}: {keys}"
+            assert keys == list(build_zips.STANDARD_FIELDS), f"{name}: {keys}"
 
 
 @pytest.mark.parametrize(
@@ -95,18 +95,16 @@ def test_skill_frontmatter_holds_only_standard_fields(listing) -> None:
 )
 def test_skill_without_a_one_line_description_stops_the_build(header: str) -> None:
     with pytest.raises(SystemExit, match="SKILL.md.*'description'"):
-        build_market.standard_frontmatter(
-            f"---\n{header}\n---\nbody\n", Path("SKILL.md")
-        )
+        build_zips.standard_frontmatter(f"---\n{header}\n---\nbody\n", Path("SKILL.md"))
 
 
 def test_indented_line_in_frontmatter_does_not_replace_a_field() -> None:
     text = "---\nname: x\ndescription: real\n  description: other\n---\nbody\n"
-    fields, _ = build_market.split_frontmatter(text, Path("SKILL.md"))
+    fields, _ = build_zips.split_frontmatter(text, Path("SKILL.md"))
     assert fields["description"] == "real"
 
 
 def test_missing_agent_stops_the_build_and_names_it() -> None:
-    without_agents = build_market.Listing("broken", ("verify:speedup",), ())
+    without_agents = build_zips.Package("broken", ("verify:speedup",), ())
     with pytest.raises(SystemExit, match="perf-auditor"):
-        build_market.build_listing(without_agents)
+        build_zips.build_package(without_agents)

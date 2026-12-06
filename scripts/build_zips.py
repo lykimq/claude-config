@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Builds the marketplace ZIPs in dist/ from plugins/, which stays the only source.
-Marketplaces take skills but not agents or hooks, so agents become briefs in each skill."""
+"""Builds the skill ZIPs in dist/ from plugins/, which stays the only source.
+A plain skill holds no agents or hooks, so each agent becomes a brief in the skill that uses it."""
 
 import re
 import sys
@@ -48,16 +48,16 @@ BRIEF_NOTE = (
 
 
 @dataclass(frozen=True)
-class Listing:
+class Package:
     name: str
     skills: tuple[str, ...]
     agents: tuple[str, ...] = ()
 
 
-LISTINGS = (
-    Listing("interview-me", ("interview-me:interview-me",)),
-    Listing("doc-style", ("docs:doc-style",), ("docs:verifier",)),
-    Listing(
+PACKAGES = (
+    Package("interview-me", ("interview-me:interview-me",)),
+    Package("doc-style", ("docs:doc-style",), ("docs:verifier",)),
+    Package(
         "verify-before-handoff",
         (
             "verify:verify-change",
@@ -76,7 +76,7 @@ LISTINGS = (
             "verify:commit-planner",
         ),
     ),
-    Listing(
+    Package(
         "repo-audit",
         ("auditors:audit", "auditors:verify-tools"),
         (
@@ -136,8 +136,8 @@ def standard_frontmatter(text: str, source: Path) -> str:
 class SkillBuild:
     """The files of one skill in a ZIP, with the agent briefs and shared files it needs."""
 
-    def __init__(self, listing: Listing, source_dir: Path, problems: list[str]) -> None:
-        self.listing = listing
+    def __init__(self, package: Package, source_dir: Path, problems: list[str]) -> None:
+        self.package = package
         self.name = source_dir.name
         self.source_dir = source_dir
         self.problems = problems
@@ -151,7 +151,7 @@ class SkillBuild:
     def read_shippable(self, path: Path) -> str | None:
         rel = path.relative_to(REPO)
         if path.suffix == ".sh" or "timer" in path.relative_to(PLUGINS).parts:
-            self.problems.append(f"{rel}: scripts and timers do not ship in a listing")
+            self.problems.append(f"{rel}: scripts and timers do not ship in a package")
             return None
         try:
             return path.read_text()
@@ -184,9 +184,9 @@ class SkillBuild:
     def swap_ref(self, match: re.Match[str], source: Path) -> str:
         slash, ref_plugin, name = match.groups()
         ref = f"{ref_plugin}:{name}"
-        if ref in self.listing.skills:
+        if ref in self.package.skills:
             return f"{slash}{name}"
-        if ref in self.listing.agents:
+        if ref in self.package.agents:
             self.agents.add(ref)
             return name
         message = f"{match.group(0)!r} is a skill or agent that this ZIP does not hold"
@@ -195,7 +195,7 @@ class SkillBuild:
 
     def swap_path(self, match: re.Match[str], plugin: str, source: Path) -> str:
         skill, rel = match.groups()
-        if f"{plugin}:{skill}" in self.listing.skills:
+        if f"{plugin}:{skill}" in self.package.skills:
             return f"../{skill}/{rel}"
         if not (PLUGINS / plugin / "skills" / skill / rel).is_file():
             message = f"{match.group(0)!r} points at a missing file"
@@ -204,11 +204,11 @@ class SkillBuild:
         return self.copy_shared(plugin, skill, rel)
 
     def copy_shared(self, plugin: str, skill: str, rel: str) -> str:
-        """Copy a file of a skill outside the listing into references/, and return its path."""
+        """Copy a file of a skill outside the package into references/, and return its path."""
         skill_root = PLUGINS / plugin / "skills" / skill
         target = skill_root / rel
         is_guide = target.name == "SKILL.md"
-        # A nested SKILL.md would make the marketplace count an extra skill in the pack.
+        # A nested SKILL.md would count as an extra skill in the ZIP.
         shared = (
             f"references/{skill}/{skill}.md"
             if is_guide
@@ -273,36 +273,36 @@ class SkillBuild:
         return {f"{self.name}/{rel}": data for rel, data in self.files.items()}
 
 
-def build_listing(listing: Listing) -> dict[str, bytes]:
+def build_package(package: Package) -> dict[str, bytes]:
     problems: list[str] = []
     files: dict[str, bytes] = {}
-    for ref in listing.skills:
+    for ref in package.skills:
         source_dir = skill_dir(ref)
         if not (source_dir / "SKILL.md").is_file():
             raise SystemExit(
-                f"listing {listing.name!r}: {source_dir.relative_to(REPO)}/SKILL.md does not exist"
+                f"package {package.name!r}: {source_dir.relative_to(REPO)}/SKILL.md does not exist"
             )
-        files.update(SkillBuild(listing, source_dir, problems).build())
+        files.update(SkillBuild(package, source_dir, problems).build())
     if problems:
         raise SystemExit(
-            f"listing {listing.name!r} cannot be built:\n  "
+            f"package {package.name!r} cannot be built:\n  "
             + "\n  ".join(dict.fromkeys(problems))
         )
     if len(files) > MAX_FILES:
         raise SystemExit(
-            f"listing {listing.name!r} has {len(files)} files, the limit is {MAX_FILES}"
+            f"package {package.name!r} has {len(files)} files, the limit is {MAX_FILES}"
         )
     size = sum(len(data) for data in files.values())
     if size > MAX_BYTES:
         raise SystemExit(
-            f"listing {listing.name!r} is {size} bytes, the limit is {MAX_BYTES}"
+            f"package {package.name!r} is {size} bytes, the limit is {MAX_BYTES}"
         )
     return files
 
 
-def write_zip(listing: Listing, files: dict[str, bytes]) -> Path:
+def write_zip(package: Package, files: dict[str, bytes]) -> Path:
     DIST.mkdir(exist_ok=True)
-    target = DIST / f"{listing.name}.zip"
+    target = DIST / f"{package.name}.zip"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in sorted(files):
             info = zipfile.ZipInfo(name, FIXED_TIME)
@@ -312,12 +312,12 @@ def write_zip(listing: Listing, files: dict[str, bytes]) -> Path:
 
 
 def main(argv: list[str]) -> None:
-    by_name = {listing.name: listing for listing in LISTINGS}
+    by_name = {package.name: package for package in PACKAGES}
     unknown = [name for name in argv if name not in by_name]
     if unknown:
-        raise SystemExit(f"unknown listing {unknown[0]!r}; known: {', '.join(by_name)}")
+        raise SystemExit(f"unknown package {unknown[0]!r}; known: {', '.join(by_name)}")
     for name in argv or list(by_name):
-        files = build_listing(by_name[name])
+        files = build_package(by_name[name])
         print(
             f"{write_zip(by_name[name], files).relative_to(REPO)}: {len(files)} files"
         )
