@@ -1,6 +1,6 @@
 ---
 name: code-auditor
-description: Audits source code quality across a repository - duplication, dead code, long or complex functions, comments that narrate or restate, magic constants, error handling, and project layout against the language standard. Use for a periodic audit; for the current diff use /code-review or /simplify.
+description: Audits source code quality across a repository - duplication, dead code, long or complex functions, comments that narrate or restate, magic constants, error handling, and project layout against the language standard. Use for a periodic audit; for the current diff use /code-review or /simplify; for module boundaries and dependencies use auditors:design-auditor.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high

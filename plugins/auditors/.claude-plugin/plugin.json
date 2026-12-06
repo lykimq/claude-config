@@ -1,6 +1,6 @@
 {
   "name": "auditors",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "SEE LICENSE IN LICENSE",
   "description": "Read-only auditor agents for code, design, security, performance, tests and docs, an invariant finder, the /auditors:audit skill that runs them in parallel and verifies their findings, and the per-language tool list for speed, size and test strength.",
   "author": { "name": "lykimq" },

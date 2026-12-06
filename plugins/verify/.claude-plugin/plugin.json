@@ -1,6 +1,6 @@
 {
   "name": "verify",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "SEE LICENSE IN LICENSE",
   "description": "Checks every code change before hand-off (/verify:verify-change), plus /verify:harden, /verify:speedup and /verify:shrink, a commit planner, and a Stop hook that reminds Claude to verify edited code. Install with the auditors plugin, whose agents these skills call.",
   "author": { "name": "lykimq" },

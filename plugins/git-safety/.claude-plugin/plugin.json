@@ -1,6 +1,6 @@
 {
   "name": "git-safety",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "SEE LICENSE IN LICENSE",
   "description": "A Bash and Monitor hook that denies git and gh calls that delete work, rewrite or publish history, or change who commits (push, reset, clean, checkout, branch -D, stash drop, identity overrides, gh pr merge), asks about unknown ones, wherever they appear in a command.",
   "author": { "name": "lykimq" },

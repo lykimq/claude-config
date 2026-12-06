@@ -1,6 +1,6 @@
 # Agents
 
-The main session writes code and docs. Agents research, check and review, and report back without editing; the one exception is `docs:doc-writer`, which edits docs only. They receive the CLAUDE.md files but not my memory. Agent and skill names carry the plugin they come from (`docs:verifier`, `/verify:verify-change`).
+The main session writes code and docs. Agents research, check and review, and report back without editing; the one exception is `docs:doc-writer`, which edits docs only. They receive the CLAUDE.md files and the rules files but not my memory. Agent and skill names carry the plugin they come from (`docs:verifier`, `/verify:verify-change`).
 
 - `docs:doc-writer` (Opus, medium): when asked to write or rewrite a technical or results doc. Opus because wrong or dropped conditions on numbers were the most common doc mistakes in past results docs. The main session then runs `docs:doc-reviewer` on its output and fixes what it finds, and last runs `docs:verifier` if the doc states results or numbers, scoped to the changed sections, so it checks the final text.
 - `research:researcher` (Opus, medium): before designing an experiment, comparing with the literature, or checking a citation.

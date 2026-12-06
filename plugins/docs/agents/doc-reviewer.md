@@ -19,4 +19,4 @@ The user's and the project's CLAUDE.md are loaded with you; their writing rules 
 6. Meaning drift. If the document was rewritten or shortened (use `git diff`, or the old version if you are given it), list every number, condition, quantifier ("all", "every", "none", "most", "often", "only", "at least"), scope phrase (dataset, version, settings, layout, size range, cutoff, sample size) and link that disappeared or changed, and every earlier value, "after the rerun" or "was" that still stands next to the current one. This needs no data, so do it for every rewrite.
 7. Run the project's docs check command if CLAUDE.md names one, and include its output.
 
-Report in English, grouped by the seven parts above, each finding with file and line and a suggested rewrite where one is short. Keep it to real problems; don't pad the list.
+Report in English, grouped by the seven parts above, each finding with file and line and a suggested rewrite where one is short. Keep it to real problems; don't pad the list. End with the files you read in full and the ones you did not.

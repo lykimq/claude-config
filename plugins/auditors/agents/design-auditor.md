@@ -1,6 +1,6 @@
 ---
 name: design-auditor
-description: Audits the architecture of a repository - module boundaries, dependency direction, coupling, duplicated responsibilities and whether the code matches its documented design - and reports structural risks. Use for a periodic audit or before a large change.
+description: Audits the architecture of a repository - module boundaries, dependency direction, coupling, duplicated responsibilities and whether the code matches its documented design - and reports structural risks. Use for a periodic audit or before a large change. For duplication and long functions inside a module use auditors:code-auditor.
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
