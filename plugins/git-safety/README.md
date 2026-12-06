@@ -103,7 +103,9 @@ Besides unknown calls, the hook asks you when it cannot see enough:
 
 ## What it does not catch
 
-It guards against mistakes, not a hostile command. It does not see:
+It guards against mistakes, not a hostile command. Bash can run text in many ways (variables, `eval`, generated scripts), so the hook cannot parse every form. The hook handles a new form only if Claude could write it by mistake. A form that only a deliberate bypass would use is listed below and not handled. To make sure history cannot be published or rewritten on the server, protect the branch on GitHub or keep push credentials away from the session; the hook does not guarantee this.
+
+It does not see:
 
 - a command that runs while the hook cannot: if `python3` is missing or the hook takes more than 20 s, the command runs unchecked;
 - scripts that call git (including `bash script.sh`), and commands `parallel` reads from stdin (`echo 'git push' | parallel`) or splits over several quoted words (`parallel "git -C x" frob ::: a`);
