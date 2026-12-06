@@ -181,9 +181,9 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 
 ## Skill ZIPs
 
-`scripts/build_zips.py` packs some skills from `plugins/` into ZIPs of plain skills (a folder with a `SKILL.md`), one ZIP per package, in `dist/`, which git ignores. A plugin agent becomes a text brief in the `references/agents/` of the skill that uses it; to use one, ask Claude to start a subagent with the brief's text plus the task. Nothing in a ZIP runs by itself: type the skill's command, or Claude loads the skill when your request matches its description. The command has no plugin prefix: `/verify-change`, not `/verify:verify-change`.
+`scripts/build_zips.py` packs some skills from `plugins/` into ZIPs of plain skills (a folder with a `SKILL.md`), one ZIP per package. A plugin agent becomes a text brief in the `references/agents/` of the skill that uses it; to use one, ask Claude to start a subagent with the brief's text plus the task. Nothing in a ZIP runs by itself: you type a skill's command, without a plugin prefix (`/verify-change`, not `/verify:verify-change`). Only `doc-style` and `verify-change` also load when your request matches their description.
 
-**Table 1: Packages, the skills in each, and the number of agent briefs.**
+**Table 1: Packages, the skills in each, and the number of different agent briefs (a brief is copied into every skill that uses it).**
 
 | Package | Skills inside | Briefs |
 | :--- | :--- | :---: |
@@ -192,7 +192,7 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 | `verify-before-handoff` | `verify-change`, `harden`, `shrink`, `speedup`, `verify-tools` | 7 |
 | `repo-audit` | `audit`, `verify-tools` | 6 |
 
-`verify-tools` is one table of profilers, benchmarks, property testers, provers, mutation testers and coverage tools for Python, Rust, OCaml and Kotlin; both packages need it. `delegate` and `config-audit` are not packed: they rely on a hook, scripts and a timer.
+`verify-tools` is one table of profilers, benchmarks, property testers, provers, mutation testers and coverage tools for Python, Rust, OCaml and Kotlin. The skills that profile, test or audit code look their tools up in it, so both packages hold it. `delegate` and `config-audit` are not packed: they rely on a hook, scripts and a timer.
 
 ### interview-me
 
@@ -200,7 +200,7 @@ Questions you about a rough idea until you can say what you will build and what 
 
 1. Type `/interview-me` and describe the idea.
 2. Claude asks what it does not know as one numbered list, each question with the answer it would pick, so you can reply "yes" or correct it.
-3. It repeats until nothing is left. It builds nothing and writes no file unless you ask for a summary.
+3. Each round it restates the idea, marks what changed and asks what your answers unlocked, until nothing is left. It then says how many rounds it took. It builds nothing and writes no file unless you ask for a summary.
 
 ### doc-style
 
@@ -214,28 +214,34 @@ One format and voice for Markdown docs. It loads when you ask Claude to write or
 
 The checks a code change gets before you accept it.
 
-1. After a task that changed code, type `/verify-change`. It runs the project checks, `/simplify`, the tests (a new test must fail without the change) and `/code-review`. Then it adds what the diff needs: `invariant-finder` for core logic, `perf-auditor` for a hot loop, `/security-review` for input, files or network, a real run for something visible, `doc-reviewer` and `verifier` for docs. `/simplify`, `/code-review` and `/security-review` are Claude Code commands, not part of the package.
-2. It ends with a table of steps and results. The line `verify-change: done` appears only when no step failed or was skipped without a reason.
+1. After a task that changed code, type `/verify-change`. It runs the project checks, `/simplify`, the tests (a new test must fail without the change) and `/code-review`.
+2. It adds what the diff needs, with the briefs in its `references/agents/`:
+   - core logic: `invariant-finder`;
+   - a hot loop: `perf-auditor`;
+   - input, files or network: `/security-review`;
+   - something a user sees: a real run;
+   - docs: `doc-reviewer`, then `verifier` last for a results doc.
+3. It ends with a table of steps and results. The line `verify-change: done` appears only when no step failed or was skipped without a reason.
 
-By hand:
+`/simplify`, `/code-review` and `/security-review` are Claude Code commands, not part of the package. You start the rest by hand:
 
-- `/harden`: property tests from past bug fixes, invariant checks, and mutation testing.
+- `/harden`: property tests from past bug fixes, invariant checks and mutation testing. It lists the tests it would add or delete and waits for your OK.
 - `/speedup`: faster code, kept only if the output matches the old code and a benchmark shows the gain.
-- `/shrink`: deletes dead code and unused dependencies, one checked commit at a time.
+- `/shrink`: shows the list of dead code and unused dependencies once, then deletes what you pick, one checked commit at a time.
 - `commit-planner` brief: splits a diff that holds several tasks into commits. It never commits.
 
 ### repo-audit
 
 A whole-repository audit, for example before a repository goes public.
 
-1. Type `/audit` with the areas (`security`, `design`, `code`, `tests`, `docs`, `perf` or `all`) and an optional path. A full audit runs six read-only auditors at once and costs a lot of tokens.
+1. Type `/audit` with the areas (`security`, `design`, `code`, `tests`, `docs`, `perf` or `all`) and an optional path. A full audit starts six read-only auditor briefs at once (security, design, code, test, docs, perf) and costs a lot of tokens.
 2. Claude opens the file for each critical and high finding and drops what it cannot confirm.
 3. The report goes to `.claude/audits/<date>-<areas>.md`: findings by severity with file, line, evidence and fix, the dropped ones with reasons, and what was not checked.
 4. Claude asks which to fix. The audit changes no code.
 
 ### Build and files
 
-Run from the repository root; with no argument it builds all four:
+Run from the repository root; with no argument it builds all four ZIPs into `dist/`, which git ignores:
 
 ```bash
 python3 scripts/build_zips.py [package ...]
