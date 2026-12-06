@@ -196,13 +196,39 @@ A plain skill is a folder with a `SKILL.md`. It needs no plugin, hook or agent r
 python3 scripts/build_market.py [package ...]
 ```
 
-With no argument it builds all four packages and prints each ZIP path with its file count. Each skill folder in a ZIP holds its `SKILL.md`, the files that skill ships with, and its agent briefs in `references/agents/`. The ZIP of `doc-style` holds:
+With no argument it builds all four packages and prints each ZIP path with its file count. Each skill folder in a ZIP holds its `SKILL.md`, the files that skill ships with, and its agent briefs in `references/agents/`. A skill that points to another skill's file gets a copy of it in `references/<skill>/`. The ZIPs hold:
 
 ```text
-doc-style/SKILL.md
-doc-style/ai-writing-signs.md
-doc-style/results.md
-doc-style/references/agents/verifier.md
+interview-me.zip
+  interview-me/SKILL.md
+
+doc-style.zip
+  doc-style/SKILL.md
+  doc-style/ai-writing-signs.md
+  doc-style/results.md
+  doc-style/references/agents/verifier.md
+
+verify-before-handoff.zip
+  harden/SKILL.md
+  harden/references/agents/{invariant-finder,test-auditor}.md
+  harden/references/audit/audit-report.md
+  shrink/SKILL.md
+  shrink/references/agents/code-auditor.md
+  shrink/references/audit/audit-report.md
+  speedup/SKILL.md
+  speedup/references/agents/perf-auditor.md
+  speedup/references/audit/audit-report.md
+  verify-change/SKILL.md
+  verify-change/references/agents/{commit-planner,doc-reviewer,invariant-finder,perf-auditor,verifier}.md
+  verify-change/references/audit/audit-report.md
+  verify-change/references/doc-style/{ai-writing-signs,doc-style,results}.md
+  verify-tools/SKILL.md
+
+repo-audit.zip
+  audit/SKILL.md
+  audit/audit-report.md
+  audit/references/agents/{code,design,docs,perf,security,test}-auditor.md
+  verify-tools/SKILL.md
 ```
 
 ## Requirements
