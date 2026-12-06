@@ -311,16 +311,6 @@ def write_zip(listing: Listing, files: dict[str, bytes]) -> Path:
     return target
 
 
-def remove_stale_zips(listing_names: set[str]) -> list[Path]:
-    """Delete the ZIPs in dist/ that no listing builds, and return them."""
-    stale = [
-        path for path in sorted(DIST.glob("*.zip")) if path.stem not in listing_names
-    ]
-    for path in stale:
-        path.unlink()
-    return stale
-
-
 def main(argv: list[str]) -> None:
     by_name = {listing.name: listing for listing in LISTINGS}
     unknown = [name for name in argv if name not in by_name]
@@ -331,9 +321,6 @@ def main(argv: list[str]) -> None:
         print(
             f"{write_zip(by_name[name], files).relative_to(REPO)}: {len(files)} files"
         )
-    if not argv:
-        for stale in remove_stale_zips(set(by_name)):
-            print(f"removed {stale.relative_to(REPO)}: not a listing")
 
 
 if __name__ == "__main__":

@@ -106,18 +106,6 @@ def test_indented_line_in_frontmatter_does_not_replace_a_field() -> None:
     assert fields["description"] == "real"
 
 
-def test_only_zips_that_no_listing_builds_are_removed(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(build_market, "DIST", tmp_path)
-    for name in ("doc-style.zip", "old-name.zip", "notes.txt"):
-        (tmp_path / name).touch()
-    removed = build_market.remove_stale_zips({"doc-style"})
-    assert [path.name for path in removed] == ["old-name.zip"]
-    assert sorted(path.name for path in tmp_path.iterdir()) == [
-        "doc-style.zip",
-        "notes.txt",
-    ]
-
-
 def test_missing_agent_stops_the_build_and_names_it() -> None:
     without_agents = build_market.Listing("broken", ("verify:speedup",), ())
     with pytest.raises(SystemExit, match="perf-auditor"):
