@@ -10,7 +10,7 @@
     { "name": "docs", "source": "./plugins/docs", "description": "Doc writer, doc reviewer, verifier and one Markdown style guide." },
     { "name": "research", "source": "./plugins/research", "description": "Researcher, statistician, codebase guide, and a hook that flags paper citations in code." },
     { "name": "comment-limit", "source": "./plugins/comment-limit", "description": "Blocks Python and Kotlin comment blocks and docstrings over two lines." },
-    { "name": "grill-me", "source": "./plugins/grill-me", "description": "/grill-me: be questioned about an idea until you can commit to it." },
+    { "name": "interview-me", "source": "./plugins/interview-me", "description": "/interview-me: be questioned about an idea until you can commit to it." },
     { "name": "delegate", "source": "./plugins/delegate", "description": "Hands checkable work and reviews to agy, codex or vibe in a scratch copy of the repo." },
     { "name": "git-safety", "source": "./plugins/git-safety", "description": "Denies git and gh calls that delete work, rewrite or publish history, or change who commits; asks about unknown ones." },
     { "name": "config-audit", "source": "./plugins/config-audit", "description": "/config-audit:config-audit for Claude's own config, with an optional weekly systemd run." }

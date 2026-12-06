@@ -1,8 +1,0 @@
-{
-  "name": "grill-me",
-  "version": "0.1.1",
-  "license": "SEE LICENSE IN LICENSE",
-  "description": "/grill-me: Claude questions you about a loose idea, one round of answerable questions at a time, until you can commit to it.",
-  "author": { "name": "lykimq" },
-  "keywords": ["planning", "interview", "design"]
-}

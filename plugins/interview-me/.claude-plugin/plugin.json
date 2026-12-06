@@ -1,0 +1,8 @@
+{
+  "name": "interview-me",
+  "version": "0.2.0",
+  "license": "SEE LICENSE IN LICENSE",
+  "description": "/interview-me: Claude questions you about a rough idea, one round of answerable questions at a time, until you can commit to it.",
+  "author": { "name": "lykimq" },
+  "keywords": ["planning", "interview", "design"]
+}

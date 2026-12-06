@@ -23,7 +23,7 @@ Some shared collections give each agent a persona ("you are a senior engineer") 
 The [starter](#starter) config gives the working rules behind every step; the plugins add the outside reviews in steps 2 and 4, the hooks in step 3 and the checks in step 5.
 
 1. I describe the task. Claude first says how hard it is and which model suits it: a stronger one for papers, notation or design choices, the current one for mechanical edits. If a `/model` switch is worth it, it says so before starting.
-2. A large task (more than about 3 files or 100 changed lines, a change to shared code or a public interface, or several separate behaviours) goes to Plan mode, where Claude writes a plan and edits nothing until I approve it. Before I approve, Codex CLI and Antigravity, coding tools from OpenAI and Google, review the draft plan in parallel for weak points and missing cases (`/delegate:delegate`). If the idea itself is still loose, `/grill-me:grill-me` questions me until I can commit to it.
+2. A large task (more than about 3 files or 100 changed lines, a change to shared code or a public interface, or several separate behaviours) goes to Plan mode, where Claude writes a plan and edits nothing until I approve it. Before I approve, Codex CLI and Antigravity, coding tools from OpenAI and Google, review the draft plan in parallel for weak points and missing cases (`/delegate:delegate`). If the idea itself is still loose, `/interview-me:interview-me` questions me until I can commit to it.
 3. Claude edits in small steps, each with the command that proves it. The code rules load when a code file opens: reuse before writing, one copy of each piece of logic, no dead code, comments only for why. `git-safety` checks every shell command; `comment-limit` checks edits to Python and Kotlin, and `research` checks edits to Python, TypeScript, Rust, OCaml and shell files.
 4. A bug starts with a reproduction: a failing test or the exact command, output pasted. After two failed fixes, Codex CLI and Antigravity get the symptom, repro and log and return ranked hypotheses; Claude runs the test for each.
 5. When the code works, `/verify:verify-change` runs: project checks, `/simplify`, the tests (a new test must fail without the change), `/code-review` on the final diff, then perf, security, a real run or doc checks as the diff needs. `/simplify` and `/code-review` are skills built into Claude Code. If Claude tries to stop after editing code without this run, a Stop hook reminds it and sends it back.
@@ -122,7 +122,7 @@ After the writer's own pass, a reviewer and a verifier that cannot edit check th
 | `docs` | `doc-writer`, `doc-reviewer`, `verifier`, `doc-style` |
 | `research` | `researcher`, `statistician`, `codebase-guide` (explains an unfamiliar repository), a hook that flags paper citations in code comments |
 | `comment-limit` | A hook that blocks comment blocks over two lines in Python and Kotlin |
-| `grill-me` | `/grill-me:grill-me` |
+| `interview-me` | `/interview-me:interview-me` |
 | `config-audit` | `/config-audit:config-audit` and the optional weekly timer ([README](plugins/config-audit/README.md)) |
 
 ## Adding your own languages and areas
