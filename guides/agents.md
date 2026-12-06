@@ -9,12 +9,12 @@ The main session writes code and docs. Agents research, check and review, and re
 - `research:statistician` (Opus, high): before a long run, and when a conclusion rests on a fit, threshold or comparison.
 - `verify:commit-planner` (Sonnet, medium): last step when the diff holds more than one task, after `/verify:verify-change`. It reads the uncommitted changes and returns 3 to 8 commit groups, each with its files and a one-line message, plus paste-ready `git add` / `git commit` lines. It never stages or commits; the main session commits under the Git rules in `CLAUDE.md`. Include its list in the hand-off next to the changed files.
 - `research:codebase-guide` (Sonnet, medium): when starting on an unfamiliar repository.
-- `/verify:verify-change`: after every code change, before the commit. It runs `/simplify` and `/code-review` and picks `auditors:invariant-finder`, `auditors:perf-auditor`, `/security-review`, a real run and `docs:doc-reviewer` by what the diff touches.
+- `/verify:verify-change`: after every code change, before the commit. It runs `/simplify` and `/code-review`, adds an outside review (`codex`, and `agy` for large core diffs; tiers in the skill `/delegate:delegate`) for core and boundary diffs, and picks `auditors:invariant-finder`, `auditors:perf-auditor`, `/security-review`, a real run and `docs:doc-reviewer` by what the diff touches.
 - `/auditors:audit [areas] [path]`: a whole-repository audit with `auditors:security-auditor` (Opus, high), `auditors:design-auditor` (Opus, high), `auditors:code-auditor`, `auditors:test-auditor` and `auditors:docs-auditor` (Sonnet, high). They run in parallel, the main session verifies critical and high findings, and the report goes to `.claude/audits/`. `/security-review` covers only the current diff. `auditors:perf-auditor` (Sonnet, high) is area `perf`.
 - `auditors:invariant-finder` (Opus, high): lists implicit invariants with a property or proof target for each; first step of `/verify:harden invariants`.
 - `/verify:speedup`, `/verify:shrink`, `/verify:harden`: the user starts these; the main session edits, one checked and committed step at a time. Tools per language are in the skill `/auditors:verify-tools`.
 
-Outside AI tools (Antigravity `agy`, Codex CLI, Mistral `vibe`) take long, repetitive, checkable tasks in a scratch worktree; when and how is in the skill `/delegate:delegate`.
+Outside AI tools (Antigravity `agy`, Codex CLI, Mistral `vibe`) take long, repetitive, checkable tasks in a scratch worktree (edit) and give second opinions on plans, diffs, bugs and security (review); when, which tier and how is in the skill `/delegate:delegate`.
 
 ## Briefing and reviewing
 

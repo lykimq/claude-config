@@ -33,12 +33,12 @@ Run `/simplify` on the diff. When the diff is under about 50 changed lines and c
 
 ## 4. Correctness
 
-Run `/code-review` on the final diff: level `high` when core or boundary applies, `medium` otherwise. Fix each confirmed finding, then rerun step 1. A finding you do not fix is listed in the report with the reason.
+Run `/code-review` on the final diff: level `high` when core or boundary applies, `medium` otherwise. When core applies, also get an outside review with `/delegate:delegate` in review mode, with the tool and tier of its "Code, core logic" row. Give it the diff and the question "correctness gaps only, at most 5, each with file:line and the triggering input", not Claude's findings. An outside finding is a lead: reproduce it in the real tree before fixing it. Fix each confirmed finding, then rerun step 1. A finding you do not fix is listed in the report with the reason. A tool that is not installed, a user who declines the hook's prompt, or a tool failure is named in the report row as skipped; never create `~/.claude/delegation-consent`.
 
 ## 5. By what the change touches
 
 - hot: run `auditors:perf-auditor` on the changed functions; give it the input sizes and ask only for regressions and quadratic work. A finding over 2x on a real workload: fix it, or offer `/verify:speedup`.
-- boundary: run `/security-review`.
+- boundary: run `/security-review`, and the outside review of the "Security" row of `/delegate:delegate` (same briefing and reporting rules as step 4).
 - visible: run it on the real surface (the project's run check, a device or emulator, the CLI on a known case) and paste what you saw.
 - docs: run `docs:doc-reviewer` on the changed docs; for a results doc then `docs:verifier` last.
 

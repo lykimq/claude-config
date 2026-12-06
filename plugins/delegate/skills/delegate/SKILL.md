@@ -23,7 +23,7 @@ A run sends HEAD, the uncommitted diff and every untracked file that git does no
 | :--- | :--- | :--- |
 | Plan | review: `codex heavy` and `agy heavy` in parallel, asked for weak points, missing cases and risks of the draft plan | writes the plan, decides which points to take, records them in the plan |
 | Code, repetitive | edit: `agy standard` (many files, boilerplate) or `codex standard` (one module) | brief, review, copy back, `/verify:verify-change` |
-| Code, core logic | review: `codex standard` reads Claude's diff for correctness | writes it |
+| Code, core logic | review: `codex standard` reads Claude's diff for correctness; above about 100 changed lines, `codex heavy` and `agy heavy` in parallel. `vibe` only as an extra opinion | writes it |
 | Tests | edit: `codex standard` writes tests after an existing pattern | checks each test fails without the change |
 | Optimise | review: `codex heavy` lists hot spots and ideas | measures before and after; keeps only measured gains |
 | Debug | review, after two failed attempts or when the root cause is unclear: `codex heavy` and `agy heavy` in parallel, given symptom, repro, log and files, asked for ranked hypotheses with a test for each | runs the tests that confirm or reject each hypothesis |
