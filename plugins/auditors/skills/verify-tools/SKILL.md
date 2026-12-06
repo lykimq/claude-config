@@ -5,7 +5,7 @@ description: The one list of tools per language (Python, Rust, OCaml, Kotlin) fo
 
 # Tools for speed, size and test strength
 
-Used by the speedup, shrink, harden and verify-change skills, and the agents `perf-auditor`, `invariant-finder`, `code-auditor` and `test-auditor`<!-- plugin-only --> of this plugin<!-- /plugin-only -->. This is the one list of these tools; other files point here.
+Used by the skills and agents that profile, shrink, test or audit code<!-- plugin-only --> (speedup, shrink, harden, verify-change, and the agents `perf-auditor`, `invariant-finder`, `code-auditor` and `test-auditor` of this plugin)<!-- /plugin-only -->. This is the one list of these tools; other files point here.
 
 | Job | Python | Rust | OCaml | Kotlin (Android) |
 | :--- | :--- | :--- | :--- | :--- |

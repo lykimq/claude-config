@@ -20,7 +20,7 @@ Arguments: the areas to audit (default `all`) and an optional path to limit the 
 
 Steps:
 
-1. Tell the user which auditors will run. A full audit runs six agents, two of them on Opus at high effort, so it costs a lot of tokens; for one area, run one.
+1. Tell the user which auditors will run. A full audit runs six agents<!-- plugin-only -->, two of them on Opus at high effort,<!-- /plugin-only --> so it costs a lot of tokens; for one area, run one.
 2. Launch the chosen auditors in one message so they run in parallel. Give each the scope, the languages in the repository, and anything from this conversation it should know (recent changes, known issues). Don't give them your own conclusions.<!-- plugin-only --> For `auditors:docs-auditor`, if the skill `docs:doc-style` is available, load it and give the agent the path of its `SKILL.md` as the style guide to audit against.<!-- /plugin-only -->
 3. When all have reported:
    - Merge duplicates that several auditors found; keep the highest severity and list who found it.
