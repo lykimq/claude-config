@@ -32,4 +32,4 @@ Before editing, say which parts will run, which tools are installed and the roug
 
 ## Report
 
-Per part: tests added, tests deleted, net test count and suite run time before and after, and the outcome table. Commit per part once its checks pass (Git rules in CLAUDE.md).
+Per part: tests added, tests deleted, net test count and suite run time before and after, and the outcome table. Commit per part once its checks pass, if the Git rules in CLAUDE.md allow commits.

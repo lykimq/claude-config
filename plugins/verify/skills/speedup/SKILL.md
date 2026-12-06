@@ -18,7 +18,7 @@ Steps:
 3. Find causes. Run `auditors:perf-auditor`; give it the target, the input size, the baseline and the profile output path, and ask for the top 5 causes with estimated factors. Confirm its top findings against the profile yourself.
 4. Change one thing per step, in this order: algorithm and complexity, data structure, avoided work (caching, batching, indexes, one query instead of many), allocation and I/O, then parallel or native code. After each step run the differential check, the full checks and the benchmark. Keep the step only if all pass and the gain is outside the spread; otherwise undo the uncommitted step with the Edit tool (no `git checkout`, `reset` or `revert`).
 5. Stop when the goal is reached, the profile is flat, or the next step would change behaviour, add a dependency or make the code much harder to read; ask the user before any of those.
-6. Commit each kept step on its own (Git rules in CLAUDE.md). The differential check stays in the scratchpad; commit a test from it only if it compares against a simple reference implementation that stays true after the old code is gone.
+6. Commit each kept step on its own, if the Git rules in CLAUDE.md allow commits. The differential check stays in the scratchpad; commit a test from it only if it compares against a simple reference implementation that stays true after the old code is gone.
 
 Report: a table of step, change, before, after, factor, and the check that showed equal behaviour; the overall factor; and what was tried and undone.
 
