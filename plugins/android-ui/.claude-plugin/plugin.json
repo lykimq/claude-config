@@ -1,0 +1,8 @@
+{
+  "name": "android-ui",
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE",
+  "description": "/android-ui:android-ui drives an Android app on an emulator or device through adb: tap by text, type, swipe, list the screen, screenshots and the crash log, from one script.",
+  "author": { "name": "lykimq" },
+  "keywords": ["android", "emulator", "adb", "ui", "screenshots"]
+}

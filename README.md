@@ -16,7 +16,7 @@ Some shared collections give each agent a persona ("you are a senior engineer") 
 - Writing has its own checks. Docs follow one style skill with a checklist of signs of AI-written prose, and every number is traced to its source before a doc is handed over ([Research and docs](#research-and-docs)).
 - One copy of each instruction. A rule says each instruction has one home, and `/config-audit:config-audit` finds duplicates, contradictions and broken references across `CLAUDE.md`, rules, agents, skills and memory.
 - More than one vendor. Plans and bugs can get a second reading from Codex CLI or Antigravity, and security-relevant diffs from Codex CLI, because a second model sees mistakes that Claude's reading shares with its earlier reasoning.
-- Each piece came from a failure I met. There are nine small plugins, and you can install them one at a time.
+- Each piece came from a failure I met. There are ten small plugins, and you can install them one at a time.
 
 ## A session, from my side
 
@@ -124,6 +124,7 @@ After the writer's own pass, a reviewer and a verifier that cannot edit check th
 | `comment-limit` | A hook that blocks comment blocks over two lines in Python and Kotlin |
 | `interview-me` | `/interview-me:interview-me` |
 | `config-audit` | `/config-audit:config-audit` and the optional weekly timer ([README](plugins/config-audit/README.md)) |
+| `android-ui` | `/android-ui:android-ui`: one script that taps by text, types, swipes, lists the screen, takes screenshots and reads the crash log on an emulator or device, so no session writes its own adb helper |
 
 ## Adding your own languages and areas
 
@@ -287,6 +288,7 @@ repo-audit.zip
 - `jq` and `notify-send` for the notification hooks in the starter `settings.json` (Linux). On another OS, change or remove them.
 - `delegate`: your own signed-in `agy`, `codex` or `vibe`, on the `PATH` of non-interactive shells; their use is billed to those accounts. A run sends HEAD, your uncommitted changes and every untracked file that git does not ignore to Google, OpenAI or Mistral, so a secrets file missing from `.gitignore` is sent too, and `codex` and `agy` may read other files your account can read. A hook asks before each run unless `~/.claude/delegation-consent` exists; it does not catch a command that builds the script's name from parts. `plugins/delegate/skills/delegate/delegate.sh` ships example model names; replace each with a model your account offers, in a private fork.
 - `config-audit` timer: Linux with systemd. It runs one unattended Opus session a week that edits `~/.claude` and the projects you list, and reads their prompts since the previous run (at least 7 days), so list only projects whose config you wrote. It needs `permissions.defaultMode` set to `auto` or an allow rule to write its report; read [its README](plugins/config-audit/README.md) first.
+- `android-ui`: Android SDK platform-tools (`adb`) in `$ANDROID_HOME/platform-tools`, `~/Android/Sdk/platform-tools` or on `PATH`, and a running emulator or attached device.
 
 ## License
 
