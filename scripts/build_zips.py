@@ -36,7 +36,7 @@ PLUGIN_ONLY = re.compile(
 )
 ROOT_PATH = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/skills/([a-z-]+)/([\w./-]+)")
 FORBIDDEN = re.compile(
-    r"\$\{CLAUDE_[A-Z_]+\}|~/\.claude|(?<!Gradle )(?<!-)\b[Pp]lugins?\b|\b[Hh]ooks?\b|delegation-consent"
+    r"\$\{CLAUDE_(?!SKILL_DIR\})[A-Z_]+\}|~/\.claude|(?<!Gradle )(?<!-)\b[Pp]lugins?\b|\b[Hh]ooks?\b|delegation-consent"
 )
 
 BRIEF_NOTE = (
@@ -56,6 +56,7 @@ class Package:
 
 PACKAGES = (
     Package("interview-me", ("interview-me:interview-me",)),
+    Package("android-ui", ("android-ui:android-ui",)),
     Package("doc-style", ("docs:doc-style",), ("docs:verifier",)),
     Package(
         "verify-before-handoff",
@@ -254,6 +255,8 @@ class SkillBuild:
 
     def build(self) -> dict[str, bytes]:
         for path in sorted(self.source_dir.rglob("*")):
+            if "__pycache__" in path.parts:
+                continue
             text = self.read_shippable(path) if path.is_file() else None
             if text is not None:
                 rel = str(path.relative_to(self.source_dir))

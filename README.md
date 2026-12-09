@@ -180,13 +180,14 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 
 ## Skill ZIPs
 
-`scripts/build_zips.py` packs some skills from `plugins/` into ZIPs of plain skills (a folder with a `SKILL.md`), one ZIP per package. A plugin agent becomes a text brief in the `references/agents/` of the skill that uses it; to use one, ask Claude to start a subagent with the brief's text plus the task. Nothing in a ZIP runs by itself: you type a skill's command, without a plugin prefix (`/verify-change`, not `/verify:verify-change`). Only `doc-style` and `verify-change` also load when your request matches their description.
+`scripts/build_zips.py` packs some skills from `plugins/` into ZIPs of plain skills (a folder with a `SKILL.md`), one ZIP per package. A plugin agent becomes a text brief in the `references/agents/` of the skill that uses it; to use one, ask Claude to start a subagent with the brief's text plus the task. Nothing in a ZIP runs by itself: you type a skill's command, without a plugin prefix (`/verify-change`, not `/verify:verify-change`). Only `doc-style`, `verify-change` and `android-ui` also load when your request matches their description.
 
 **Table 1: Packages, the skills in each, and the number of different agent briefs (a brief is copied into every skill that uses it).**
 
 | Package | Skills inside | Briefs |
 | :--- | :--- | :---: |
 | `interview-me` | `interview-me` | 0 |
+| `android-ui` | `android-ui` | 0 |
 | `doc-style` | `doc-style` | 1 |
 | `verify-before-handoff` | `verify-change`, `harden`, `shrink`, `speedup`, `verify-tools` | 7 |
 | `repo-audit` | `audit`, `verify-tools` | 6 |
@@ -200,6 +201,14 @@ Questions you about a rough idea until you can say what you will build and what 
 1. Type `/interview-me` and describe the idea.
 2. Claude asks what it does not know as one numbered list, each question with the answer it would pick, so you can reply "yes" or correct it.
 3. Each round it restates the idea, marks what changed and asks what your answers unlocked, until nothing is left. It then says how many rounds it took. It builds nothing and writes no file unless you ask for a summary.
+
+### android-ui
+
+Drives an app on an emulator or device through `adb` with one script, `ui.py`, so no session writes its own adb helper. It needs `adb` and a running emulator or attached device (see Requirements). The skill is the one in the `android-ui` plugin, with the same script.
+
+1. Type `/android-ui`, or ask Claude to check a visible change on the emulator.
+2. Claude runs steps in order with one command (`start`, `tap`, `type`, `swipe`, `shot`, `crash`), taps by label and not by pixel, and reads each screenshot before reporting what it shows.
+3. It does not build or install the APK and does not run instrumented tests; use the project's make or gradle targets for those.
 
 ### doc-style
 
@@ -240,7 +249,7 @@ A whole-repository audit, for example before a repository goes public.
 
 ### Build and files
 
-Run from the repository root; with no argument it builds all four ZIPs into `dist/`, which git ignores:
+Run from the repository root; with no argument it builds all five ZIPs into `dist/`, which git ignores:
 
 ```bash
 python3 scripts/build_zips.py [package ...]
@@ -251,6 +260,10 @@ Each skill folder holds its `SKILL.md`, its own files and its briefs. A file tak
 ```text
 interview-me.zip
   interview-me/SKILL.md
+
+android-ui.zip
+  android-ui/SKILL.md
+  android-ui/ui.py
 
 doc-style.zip
   doc-style/SKILL.md

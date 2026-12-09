@@ -9,6 +9,7 @@ paths:
 Toolchain:
 - Gradle wrapper (`./gradlew`) with dependencies in the version catalog `gradle/libs.versions.toml`.
 - Checks: `./gradlew lintDebug testDebugUnitTest assembleDebug`. Run the narrowest task that proves the change first, for example `testDebugUnitTest --tests <class>`.
+- Any other gradle task, such as `connectedDebugAndroidTest`: `make gradle ARGS="<tasks>"` when the project's Makefile has that target, because it sets `JAVA_HOME` and `ANDROID_HOME`; otherwise `./gradlew` with both exported.
 - Use ktlint or detekt only if the project configures it. Adding one is a dependency change: ask first.
 
 Style:

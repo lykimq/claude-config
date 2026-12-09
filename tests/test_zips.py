@@ -34,7 +34,7 @@ def test_package_has_one_skill_file_per_skill_and_no_glued_sentences(package) ->
     )
     for name, data in files.items():
         assert b"plugin-only" not in data, f"{name} still holds a plugin-only marker"
-        glued = GLUED_SENTENCES.search(data.decode())
+        glued = GLUED_SENTENCES.search(data.decode()) if name.endswith(".md") else None
         assert glued is None, (
             f"{name} has two sentences run together: {glued.group(0)!r}"
         )
@@ -108,3 +108,9 @@ def test_missing_agent_stops_the_build_and_names_it() -> None:
     without_agents = build_zips.Package("broken", ("verify:speedup",), ())
     with pytest.raises(SystemExit, match="perf-auditor"):
         build_zips.build_package(without_agents)
+
+
+def test_android_ui_zip_holds_its_script_and_no_bytecode() -> None:
+    files = built("android-ui")
+    assert sorted(files) == ["android-ui/SKILL.md", "android-ui/ui.py"]
+    assert "${CLAUDE_SKILL_DIR}/ui.py" in files["android-ui/SKILL.md"].decode()
