@@ -132,6 +132,28 @@ The agents in the `auditors`, `docs` (except `doc-writer`), `research` and `veri
 
 `perf-auditor` may also write under `target/`, `.pytest_cache/` and `build/`. A command the hook fails to parse or check asks. A denied agent sees "Report the finding instead, or ask the main session to run it." The main session and `doc-writer` are not checked. Like the git hook it guards against mistakes: a script file or a variable can still hide a write, and a harmless command can be denied (a heredoc body that holds `rm x` reads as a command).
 
+## Tool routing
+
+A third hook, `hooks/tool_routing.py`, runs before each Bash and Monitor command of every session and denies (or, for one adb form, asks about) three habits that a rule in `CLAUDE.md` did not stop, each with the tool to use instead. It reads commands with the same parser as the git hook, so it also finds them after `&&`, `;`, launchers such as `env`, `timeout` and `xargs`, inside `bash -c` scripts (to 3 levels), heredocs and `find -exec`. It cannot be turned off apart from the plugin; to drop it, delete its entry from `hooks/hooks.json` in your fork. The adb denies point at the skill of the `android-ui` plugin, so install that plugin too.
+
+Edits in place, denied unless every file is under `/tmp/` (use the Edit or Write tool, so the change shows as a diff):
+
+- `sed` with `-i`, `-i.bak`, `-Ei`, `--in-place[=SUFFIX]`, also after the script or a file (GNU sed reads options anywhere); `perl` with `i` among its switches (`-pi`, `-i -pe`, `-0777 -pi`); `awk` or `gawk` with `-i inplace`, `-i inplace.awk` or `--include inplace`. With no file named (`xargs sed -i`), the edit counts as outside `/tmp/`;
+- Python, also through `uv run`, when all of these hold:
+  - it runs code from `-c`, from stdin, or from a script under `/tmp/`; the hook also reads every heredoc of the same command, which catches `cat > /tmp/f.py <<EOF ... python3 /tmp/f.py` and `cat <<EOF | python3`;
+  - the code writes: `write_text`, `write_bytes`, `open` or `Path.open` in a write, append, exclusive or update mode, `os.replace`, `os.rename`, `shutil.copy*`, `shutil.move` or `inplace=True`;
+  - the code holds a string literal naming a file outside `/tmp/` that ends in `.py`, `.kt`, `.kts`, `.java`, `.rs`, `.ml`, `.mli`, `.md`, `.json`, `.toml`, `.yaml`, `.yml`, `.xml`, `.gradle`, `.sh` or `.txt` (a path built from parts is not seen).
+
+`python -m` and scripts outside `/tmp/` (the project's own tools) pass.
+
+A deny cannot be approved, so a bulk scripted edit that `CLAUDE.md` allows after you agree is run by you, not by Claude: the deny message tells Claude to show you the command.
+
+`gradlew` run directly (`./gradlew`, `app/gradlew`, `bash gradlew`, after `cd app &&`), denied when the `Makefile` next to it has a `gradle:` target: run `make gradle ARGS="<tasks>"` there, which sets `JAVA_HOME` and `ANDROID_HOME`.
+
+adb calls that do a step of the `android-ui` skill, denied with the step to use: `adb shell input text`, `keyevent`, `press` and `swipe`, with or without an input source (`input keyboard text`); `adb shell uiautomator dump`; `screencap` through `shell` or `exec-out`; `adb shell am start`, `start-activity` and `force-stop`; `adb logcat -b crash` without `-c`. `adb shell input tap X Y` asks, since the skill allows a tap by coordinates for a node with no label. Other adb calls pass, such as `adb devices`, `getprop`, `emu`, `install`, `settings`, `dumpsys` and `logcat -c`.
+
+A command the hook fails to parse asks. A command name held in a variable (`$ADB shell input`) is not seen.
+
 ## Tests
 
-Only in a clone of the repository, not in a marketplace install: from the repository root, `python3 -I -B -m pytest -p no:cacheprovider tests/` (needs pytest) checks that sample commands are denied, passed or put to you as a question, for both hooks.
+Only in a clone of the repository, not in a marketplace install: from the repository root, `python3 -I -B -m pytest -p no:cacheprovider tests/` (needs pytest) checks that sample commands are denied, passed or put to you as a question, for all three hooks.

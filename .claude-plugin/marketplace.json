@@ -12,7 +12,7 @@
     { "name": "comment-limit", "source": "./plugins/comment-limit", "description": "Blocks Python and Kotlin comment blocks and docstrings over two lines." },
     { "name": "interview-me", "source": "./plugins/interview-me", "description": "/interview-me: be questioned about an idea until you can commit to it." },
     { "name": "delegate", "source": "./plugins/delegate", "description": "Hands checkable work and reviews to agy, codex or vibe in a scratch copy of the repo." },
-    { "name": "git-safety", "source": "./plugins/git-safety", "description": "Denies git and gh calls that delete work, rewrite or publish history, or change who commits; asks about unknown ones." },
+    { "name": "git-safety", "source": "./plugins/git-safety", "description": "Denies git and gh calls that delete work, rewrite or publish history, or change who commits; asks about unknown ones. Also routes in-place edits, gradlew and hand-made adb calls to the right tool." },
     { "name": "config-audit", "source": "./plugins/config-audit", "description": "/config-audit:config-audit for Claude's own config, with an optional weekly systemd run." },
     { "name": "android-ui", "source": "./plugins/android-ui", "description": "/android-ui:android-ui drives an Android app on an emulator or device through adb: tap by text, type, swipe, screenshots, crash log." }
   ]

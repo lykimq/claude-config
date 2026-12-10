@@ -117,7 +117,7 @@ After the writer's own pass, a reviewer and a verifier that cannot edit check th
 | :--- | :--- |
 | `verify` | `/verify:verify-change`, `/verify:harden`, `/verify:speedup`, `/verify:shrink`, `commit-planner` (splits a diff holding several tasks into commits), the Stop hook |
 | `auditors` | Read-only security, design, code, test, docs and perf auditors, `invariant-finder` (lists the invariants code relies on, for `harden`), `/auditors:audit`, `/auditors:verify-tools` |
-| `git-safety` | The hook that denies git and gh commands that delete work or change history, and asks about unknown ones; a second hook denies shell writes from the read-only agents ([README](plugins/git-safety/README.md)) |
+| `git-safety` | The hook that denies git and gh commands that delete work or change history, and asks about unknown ones; a second hook denies shell writes from the read-only agents; a third (`tool_routing.py`) denies in-place edits (`sed -i`, `perl -i`, awk, inline python), `gradlew` beside `make gradle`, and adb steps that `android-ui` covers ([README](plugins/git-safety/README.md)) |
 | `delegate` | `/delegate:delegate`: briefs for `agy` (Antigravity), `codex` (Codex CLI) and `vibe` (Mistral Vibe), in edit or review mode |
 | `docs` | `doc-writer`, `doc-reviewer`, `verifier`, `doc-style` |
 | `research` | `researcher`, `statistician`, `codebase-guide` (explains an unfamiliar repository), a hook that flags paper citations in code comments |
