@@ -1,19 +1,17 @@
 """Run the git-safety plugin's tool-routing hook as Claude Code does."""
 
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-HOOK = (
-    Path(__file__).resolve().parent.parent
-    / "plugins"
-    / "git-safety"
-    / "hooks"
-    / "tool_routing.py"
-)
+REPO = Path(__file__).resolve().parent.parent
+HOOK = REPO / "plugins" / "git-safety" / "hooks" / "tool_routing.py"
 
 
 def run_hook(command: str, cwd: str = "/home/u/repo") -> str:
@@ -33,7 +31,9 @@ def verdict(out: str) -> str:
     )
 
 
-EDIT_DENIED = [
+# The default cwd is no git repository, so every file named here is untracked: each
+# form must be seen as an in-place edit, and asks.
+EDIT_ASKED = [
     "sed -i 's/a/b/' src/a.py",
     "sed -i.bak 's/a/b/' src/a.py",
     "sed -Ei 's/a/b/' README.md",
@@ -52,7 +52,6 @@ EDIT_DENIED = [
     "gawk -i inplace.awk '{print}' src/a.py",
     "cat > /tmp/x/fix.py <<'EOF'\nopen('src/a.py', 'w').write('x')\nEOF\npython3 /tmp/x/fix.py",
     "cat <<'EOF' | python3\nopen('src/a.py', 'w').write('x')\nEOF",
-    'bash -c "echo \'x"; sed -i s/a/b/ x.py',
     "gawk -i inplace '{print}' src/a.py",
     "awk -i inplace -v x=1 '{print}' src/a.py",
     "python3 -c \"open('src/a.py', 'w').write('x')\"",
@@ -90,10 +89,10 @@ EDIT_PASSED = [
 ]
 
 
-@pytest.mark.parametrize("command", EDIT_DENIED)
-def test_in_place_edits_are_denied(command: str) -> None:
+@pytest.mark.parametrize("command", EDIT_ASKED)
+def test_in_place_edits_of_untracked_files_ask(command: str) -> None:
     out = run_hook(command)
-    assert verdict(out) == "deny", out
+    assert verdict(out) == "ask", out
     assert "Edit or Write" in out
 
 
@@ -102,11 +101,84 @@ def test_reads_and_tmp_edits_pass(command: str) -> None:
     assert verdict(run_hook(command)) == "pass"
 
 
+@pytest.fixture(scope="module")
+def committed() -> Iterator[Path]:
+    """A git repository with a.md to f.md committed and dirty.md changed since; outside
+    /tmp/, where every edit passes."""
+    parent = REPO / ".pytest_cache"
+    parent.mkdir(exist_ok=True)
+    repo = Path(tempfile.mkdtemp(prefix="tool-routing-", dir=parent))
+    names = [f"{c}.md" for c in "abcdef"] + ["dirty.md"]
+    for name in names:
+        _ = (repo / name).write_text("x\n")
+    for args in (
+        ["init", "-q"],
+        ["add", "--", *names],
+        ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"],
+    ):
+        _ = subprocess.run(["git", "-C", str(repo), *args], check=True)
+    _ = (repo / "dirty.md").write_text("y\n")
+    _ = (repo / "new.md").write_text("x\n")
+    yield repo
+    shutil.rmtree(repo)
+
+
+COMMITTED_PASSED = [
+    "sed -i 's/a/b/' a.md",
+    "sed -i 's/a/b/' a.md b.md c.md d.md e.md",
+    "sed -i 's/a/b/' a.md b.md; perl -pi -e 's/a/b/' c.md",
+    "perl -pi -e 's/a/b/' a.md",
+    "python3 -c \"open('a.md', 'w').write('x')\"",
+    "python3 - <<'EOF'\np = 'b.md'\nopen(p, 'w').write(open(p).read())\nEOF",
+]
+
+COMMITTED_ASKED = [
+    "sed -i 's/a/b/' a.md b.md c.md d.md e.md f.md",
+    "sed -i 's/a/b/' a.md b.md c.md; sed -i 's/a/b/' d.md e.md f.md",
+    "sed -i 's/a/b/' dirty.md",
+    "python3 -c \"open('dirty.md', 'w')\"",
+    "sed -i 's/a/b/' a.md new.md",
+    "sed -i 's/a/b/' *.md",
+    'sed -i s/a/b/ "$(pwd)/a.md"; sed -i s/a/b/ "$f"',
+    "sed -i 's/a/b/' ~/.bashrc",
+    "git ls-files | xargs sed -i 's/a/b/'",
+    "python3 -c \"import glob; [open(p, 'w') for p in glob.glob('**/*.md')]\"",
+]
+
+
+@pytest.mark.parametrize("command", COMMITTED_PASSED)
+def test_edits_git_can_undo_pass(committed: Path, command: str) -> None:
+    assert verdict(run_hook(command, str(committed))) == "pass"
+
+
+@pytest.mark.parametrize("command", COMMITTED_ASKED)
+def test_bulk_unknown_changed_or_untracked_edits_ask(
+    committed: Path, command: str
+) -> None:
+    assert verdict(run_hook(command, str(committed))) == "ask"
+
+
+def test_hook_does_not_run_repository_fsmonitor(committed: Path) -> None:
+    marker = committed / "fsmonitor-ran"
+    _ = subprocess.run(
+        ["git", "-C", str(committed), "config", "core.fsmonitor", f"touch {marker}"],
+        check=True,
+    )
+    try:
+        _ = run_hook("sed -i 's/a/b/' a.md", str(committed))
+    finally:
+        _ = subprocess.run(
+            ["git", "-C", str(committed), "config", "--unset", "core.fsmonitor"],
+            check=True,
+        )
+    assert not marker.exists()
+
+
 def test_python_script_under_tmp_is_read(tmp_path: Path) -> None:
     # tmp_path is under /tmp on Linux, where the hook reads scripts.
     script = tmp_path / "edit.py"
     _ = script.write_text("open('src/a.py', 'w').write('x')\n")
-    assert verdict(run_hook(f"python3 {script}")) == "deny"
+    assert verdict(run_hook(f"python3 {script}")) == "ask"
     _ = script.write_text("print(open('src/a.py').read())\n")
     assert verdict(run_hook(f"python3 {script}")) == "pass"
 
@@ -211,8 +283,15 @@ def test_adb_tap_by_coordinates_asks(command: str) -> None:
     assert verdict(run_hook(command)) == "ask"
 
 
-def test_deny_wins_over_ask() -> None:
-    assert verdict(run_hook("adb shell input tap 1 2; sed -i s/a/b/ x.py")) == "deny"
+@pytest.mark.parametrize(
+    "command",
+    [
+        "sed -i s/a/b/ x.py; adb shell input text x",
+        'bash -c "echo \'x"; adb shell input text x',  # the nested script does not parse
+    ],
+)
+def test_deny_wins_over_ask(command: str) -> None:
+    assert verdict(run_hook(command)) == "deny"
 
 
 def test_unparsable_command_asks() -> None:

@@ -1,5 +1,5 @@
-"""PreToolUse hook on Bash: deny in-place edits by script, gradlew beside `make gradle`, and
-adb steps the android-ui skill makes. Guards against habit, not a hostile command."""
+"""PreToolUse hook on Bash: ask before risky in-place edits by script, deny gradlew beside
+`make gradle` and adb steps the android-ui skill makes. Guards against habit, not attack."""
 
 import itertools
 import json
@@ -7,12 +7,15 @@ import os
 import posixpath
 import re
 import shlex
+import subprocess
 import sys
+from typing import NamedTuple
 
 sys.path.insert(
     0, os.path.dirname(os.path.abspath(__file__))
 )  # -I drops the script folder
 from git_safety import (
+    GLOB,
     SHELLS,
     SUBSTITUTED,
     Scanner,
@@ -57,11 +60,12 @@ INPUT_SOURCES = {
     "keyboard", "mouse", "joystick", "touchnavigation", "touchpad", "trackball",
     "stylus", "dpad", "gesture", "touchscreen", "gamepad", "rotaryencoder",
 }  # fmt: skip
+# An in-place edit of more files than this in one command asks (a bulk edit).
+MAX_EDITED_FILES = 5
 EDIT_REASON = (
-    "edits a file in place. Make the change with the Edit or Write tool so it shows as a "
-    + "diff (CLAUDE.md, Editing files). If a bulk scripted edit is unavoidable, show the "
-    + "user the command and why; the hook denies it for Claude, so the user runs it. "
-    + "Files under /tmp/ are exempt."
+    "Prefer the Edit or Write tool, so the change shows as a diff; edits of up to "
+    + f"{MAX_EDITED_FILES} committed files git can restore, and files under /tmp/, run "
+    + "without asking."
 )
 GRADLE_REASON = (
     "runs gradlew directly, and its Makefile has a gradle target that sets JAVA_HOME and "
@@ -69,14 +73,68 @@ GRADLE_REASON = (
 )
 
 
+def full_path(path: str, cwd: str) -> str:
+    return posixpath.normpath(posixpath.join(cwd, expand(path, cwd)))
+
+
 def in_tmp(path: str, cwd: str) -> bool:
-    full = posixpath.normpath(posixpath.join(cwd, expand(path, cwd)))
-    return full.startswith("/tmp/")
+    return full_path(path, cwd).startswith("/tmp/")
 
 
-def edits_kept_files(files: list[str], cwd: str) -> bool:
-    """True when an in-place edit may touch a file outside /tmp/; no files means xargs adds them."""
-    return not files or any(f == SUBSTITUTED or not in_tmp(f, cwd) for f in files)
+class Edit(NamedTuple):
+    """An in-place edit: the tool, its files outside /tmp/ as full paths, and whether the
+    hook cannot tell which files it edits."""
+
+    tool: str
+    files: list[str]
+    unknown: bool
+
+
+def edit(tool: str, files: list[str], cwd: str) -> Edit:
+    # No file named means xargs or stdin adds them; `$x`, `$(...)`, globs and `{}` expand later.
+    unknown = not files or any(
+        SUBSTITUTED in f or "$" in f or "{}" in f or GLOB.search(f) for f in files
+    )
+    paths = [full_path(f, cwd) for f in files] if not unknown else []
+    return Edit(tool, [p for p in paths if not p.startswith("/tmp/")], unknown)
+
+
+def not_restorable(files: list[str]) -> str | None:
+    """The first file git cannot bring back as it is now (untracked, ignored, changed since
+    the last commit, or outside the repository), or None."""
+    try:
+        found = subprocess.run(
+            ["git", "-c", "core.fsmonitor=false", "-C", posixpath.dirname(files[0])]
+            + ["status", "--porcelain=v1", "--ignored", "-z", "--", *files],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+            env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+        )
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return files[0]
+    if found.returncode != 0:
+        return files[0]
+    entry = found.stdout.split("\0")[0]
+    return entry[3:] if entry else None
+
+
+def edits_verdict(edits: list[Edit]) -> Verdict | None:
+    """Ask when the edits of one command are risky; None when git can undo them all."""
+    if not edits:
+        return None
+    tools = ", ".join(sorted({e.tool for e in edits}))
+    files = sorted({f for e in edits for f in e.files})
+    if any(e.unknown for e in edits):
+        risk = "on files the hook cannot see (xargs, a variable, a substitution, a glob or find)"
+    elif len(files) > MAX_EDITED_FILES:
+        risk = f"on {len(files)} files in one command, a bulk edit (CLAUDE.md, Editing files)"
+    elif files and (lost := not_restorable(files)):
+        risk = f"on {lost}, which is untracked, ignored, outside the repository or has uncommitted changes, so git cannot undo the edit"
+    else:
+        return None
+    return ask(f"{tools} edits in place {risk}. {EDIT_REASON}")
 
 
 def short_options(
@@ -120,7 +178,7 @@ def short_options(
     return letters, operands + args[k:]
 
 
-def check_sed(args: list[str], cwd: str) -> Verdict | None:
+def check_sed(args: list[str], cwd: str) -> Edit | None:
     letters, operands = short_options(
         args, "efl", long_values=SED_LONG_VALUES, permute=True
     )
@@ -128,20 +186,20 @@ def check_sed(args: list[str], cwd: str) -> Verdict | None:
         return None
     has_script = bool({"e", "f", "--expression", "--file"} & letters)
     files = operands if has_script else operands[1:]
-    return deny(f"sed -i {EDIT_REASON}") if edits_kept_files(files, cwd) else None
+    return edit("sed -i", files, cwd)
 
 
-def check_perl(args: list[str], cwd: str) -> Verdict | None:
+def check_perl(args: list[str], cwd: str) -> Edit | None:
     # `-0777`, `-0x1F` and `-l0` take a number; `-F`, `-I`, `-M`, `-m`, `-x`, `-d` the rest.
     cleaned = [PERL_NUMBER.sub("", w) if w.startswith("-") else w for w in args]
     letters, operands = short_options(cleaned, "eE", "FIMmxdDC")
     if "i" not in letters:
         return None
     files = operands if {"e", "E"} & letters else operands[1:]
-    return deny(f"perl -i {EDIT_REASON}") if edits_kept_files(files, cwd) else None
+    return edit("perl -i", files, cwd)
 
 
-def check_awk(args: list[str], cwd: str) -> Verdict | None:
+def check_awk(args: list[str], cwd: str) -> Edit | None:
     inplace = False
     has_program = False
     k = 0
@@ -159,19 +217,17 @@ def check_awk(args: list[str], cwd: str) -> Verdict | None:
     if not inplace:
         return None
     files = args[k:] if has_program else args[k + 1 :]
-    return (
-        deny(f"awk -i inplace {EDIT_REASON}") if edits_kept_files(files, cwd) else None
-    )
+    return edit("awk -i inplace", files, cwd)
 
 
-def writes_source(code: str, cwd: str) -> bool:
-    paths = [m[1] for m in SOURCE_PATH.finditer(code)]
-    return bool(PYTHON_WRITES.search(code)) and any(not in_tmp(p, cwd) for p in paths)
+def written_sources(code: str) -> list[str]:
+    """The source paths named in code that writes files; empty when it writes none."""
+    if not PYTHON_WRITES.search(code):
+        return []
+    return [m[1] for m in SOURCE_PATH.finditer(code)]
 
 
-def check_python(
-    args: list[str], heredocs: tuple[str, ...], cwd: str
-) -> Verdict | None:
+def check_python(args: list[str], heredocs: tuple[str, ...], cwd: str) -> Edit | None:
     """Inline code (`-c`, a heredoc) or a script under /tmp/ that writes a source file."""
     # Python reading stdin or a /tmp/ script is checked against every heredoc of the
     # command too: `cat > /tmp/f.py <<EOF ... python3 /tmp/f.py`, `cat <<EOF | python3`.
@@ -207,9 +263,8 @@ def check_python(
                     code.append(script.read())
             except OSError:
                 pass  # not written yet: a heredoc of this command may write it
-    if any(writes_source(c, cwd) for c in code):
-        return deny(f"python that writes a source file {EDIT_REASON}")
-    return None
+    paths = [p for c in code for p in written_sources(c)]
+    return edit("python that writes files", paths, cwd) if paths else None
 
 
 def check_gradlew(path: str, cwd: str) -> Verdict | None:
@@ -293,7 +348,8 @@ def shell_script_file(args: list[str]) -> str:
 
 def check_words(
     words: list[str], heredocs: tuple[str, ...], cwd: str
-) -> Verdict | None:
+) -> Verdict | Edit | None:
+    """A verdict on gradlew or adb, or the in-place edit the command makes."""
     k = launched_index(words)  # past launchers, `uv run` included
     if k >= len(words):
         return None
@@ -332,14 +388,18 @@ def check(command: str, cwd: str = "", depth: int = 0) -> Verdict | None:
     _ = scanner.script(0, "")
     asked: Verdict | None = None
     heredocs = tuple(body for _, body in scanner.stdin)
+    edits: list[Edit] = []  # judged together: the bulk limit counts the whole command
     for words in scanner.commands:
         if words[0] == "cd" and len(words) > 1 and id(words) in scanner.top_level:
             cwd = posixpath.join(cwd, expand(words[1], cwd))
         stdin = tuple(body for owner, body in scanner.stdin if owner is words)
-        verdicts = [
-            check_words(words[at:], heredocs, cwd)
-            for at in [0, *find_exec_starts(words)]
-        ]
+        verdicts: list[Verdict | None] = []
+        for at in [0, *find_exec_starts(words)]:
+            found = check_words(words[at:], heredocs, cwd)
+            if isinstance(found, Edit):
+                edits.append(found)
+            else:
+                verdicts.append(found)
         try:
             scripts = nested_scripts(words, stdin, cwd)
         except ValueError:
@@ -349,7 +409,7 @@ def check(command: str, cwd: str = "", depth: int = 0) -> Verdict | None:
             if verdict and verdict[0] == "deny":
                 return verdict
             asked = asked or verdict
-    return asked
+    return asked or edits_verdict(edits)
 
 
 def main() -> None:

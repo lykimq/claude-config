@@ -134,19 +134,25 @@ The agents in the `auditors`, `docs` (except `doc-writer`), `research` and `veri
 
 ## Tool routing
 
-A third hook, `hooks/tool_routing.py`, runs before each Bash and Monitor command of every session and denies (or, for one adb form, asks about) three habits that a rule in `CLAUDE.md` did not stop, each with the tool to use instead. It reads commands with the same parser as the git hook, so it also finds them after `&&`, `;`, launchers such as `env`, `timeout` and `xargs`, inside `bash -c` scripts (to 3 levels), heredocs and `find -exec`. It cannot be turned off apart from the plugin; to drop it, delete its entry from `hooks/hooks.json` in your fork. The adb denies point at the skill of the `android-ui` plugin, so install that plugin too.
+A third hook, `hooks/tool_routing.py`, runs before each Bash and Monitor command of every session and acts on three habits that a rule in `CLAUDE.md` did not stop, each with the tool to use instead: it asks before a risky in-place edit by script, and denies `gradlew` beside `make gradle` and adb steps of the `android-ui` skill (one adb form asks). It reads commands with the same parser as the git hook, so it also finds them after `&&`, `;`, launchers such as `env`, `timeout` and `xargs`, inside `bash -c` scripts (to 3 levels), heredocs and `find -exec`. It cannot be turned off apart from the plugin; to drop it, delete its entry from `hooks/hooks.json` in your fork. The adb denies point at the skill of the `android-ui` plugin, so install that plugin too.
 
-Edits in place, denied unless every file is under `/tmp/` (use the Edit or Write tool, so the change shows as a diff):
+Edits in place pass when git can undo them, and ask otherwise; the question names the reason and suggests the Edit or Write tool, so the change shows as a diff. An edit asks when any of these holds:
 
-- `sed` with `-i`, `-i.bak`, `-Ei`, `--in-place[=SUFFIX]`, also after the script or a file (GNU sed reads options anywhere); `perl` with `i` among its switches (`-pi`, `-i -pe`, `-0777 -pi`); `awk` or `gawk` with `-i inplace`, `-i inplace.awk` or `--include inplace`. With no file named (`xargs sed -i`), the edit counts as outside `/tmp/`;
+- the files are not known before it runs: none named (`xargs sed -i`), a variable (`"$f"`), a substitution (`$(git ls-files)`), a glob (`*.md`, also in a Python string) or `find -exec ... {}`;
+- the edits of one Bash command touch more than 5 files outside `/tmp/` in all, counted across its `;` and `&&` parts (a bulk edit);
+- `git status` lists a file outside `/tmp/`: it is untracked, ignored or has uncommitted changes (staged or not), so git cannot bring back its present content; or git fails on it, as for a file outside any repository (`~/.bashrc`).
+
+Files under `/tmp/` always pass. The hook runs `git status` once per command, with `core.fsmonitor` off so a repository's own config starts no program. For Python, every file name in code that writes counts as edited, also one it only reads.
+
+The hook recognises these edits:
+
+- `sed` with `-i`, `-i.bak`, `-Ei`, `--in-place[=SUFFIX]`, also after the script or a file (GNU sed reads options anywhere); `perl` with `i` among its switches (`-pi`, `-i -pe`, `-0777 -pi`); `awk` or `gawk` with `-i inplace`, `-i inplace.awk` or `--include inplace`;
 - Python, also through `uv run`, when all of these hold:
   - it runs code from `-c`, from stdin, or from a script under `/tmp/`; the hook also reads every heredoc of the same command, which catches `cat > /tmp/f.py <<EOF ... python3 /tmp/f.py` and `cat <<EOF | python3`;
   - the code writes: `write_text`, `write_bytes`, `open` or `Path.open` in a write, append, exclusive or update mode, `os.replace`, `os.rename`, `shutil.copy*`, `shutil.move` or `inplace=True`;
-  - the code holds a string literal naming a file outside `/tmp/` that ends in `.py`, `.kt`, `.kts`, `.java`, `.rs`, `.ml`, `.mli`, `.md`, `.json`, `.toml`, `.yaml`, `.yml`, `.xml`, `.gradle`, `.sh` or `.txt` (a path built from parts is not seen).
+  - the code holds a string literal naming a file that ends in `.py`, `.kt`, `.kts`, `.java`, `.rs`, `.ml`, `.mli`, `.md`, `.json`, `.toml`, `.yaml`, `.yml`, `.xml`, `.gradle`, `.sh` or `.txt` (a path built from parts is not seen).
 
 `python -m` and scripts outside `/tmp/` (the project's own tools) pass.
-
-A deny cannot be approved, so a bulk scripted edit that `CLAUDE.md` allows after you agree is run by you, not by Claude: the deny message tells Claude to show you the command.
 
 `gradlew` run directly (`./gradlew`, `app/gradlew`, `bash gradlew`, after `cd app &&`), denied when the `Makefile` next to it has a `gradle:` target: run `make gradle ARGS="<tasks>"` there, which sets `JAVA_HOME` and `ANDROID_HOME`.
 
