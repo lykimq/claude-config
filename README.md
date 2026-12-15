@@ -231,7 +231,7 @@ The checks a code change gets before you accept it.
    - docs: `doc-reviewer`, then `verifier` last for a results doc.
 3. It ends with a table of steps, each with its command and exit code or its findings. The line `verify-change: done` appears only when no step failed, read "not run" or was skipped without a reason.
 
-`/simplify`, `/code-review` and `/security-review` are Claude Code commands, not part of the package. In an agent without them, the skill runs the `code-auditor` brief, its own `correctness-review.md` and the `security-auditor` brief instead. Its readability step uses the project's own rules, or else `code-rules.md` in the skill folder (the same rules as `rules/code.md` in this repository). You start the rest by hand:
+`/simplify`, `/code-review` and `/security-review` are Claude Code commands, not part of the package. In an agent without them, the skill runs the `code-auditor` brief, its own `correctness-review.md` and the `security-auditor` brief instead. Its readability step uses the project's own rules, or else `code-rules.md` in the skill folder (the same rules as `rules/code.md` in this repository). Where a skill or brief names a Claude Code term, the same line says what to use in another agent: for CLAUDE.md, AGENTS.md or a similar instruction file; for the scratchpad, a temporary folder outside the repository; for the Edit tool, editing the lines back by hand, never `git checkout`, `reset` or `revert`; for Plan mode, a plan you approve before editing. The brief note maps the tool names Read, Grep, Glob and Bash to what they do. You start the rest by hand:
 
 - `/harden`: property tests from past bug fixes, invariant checks and mutation testing. It lists the tests it would add or delete and waits for your OK.
 - `/speedup`: faster code, kept only if the output matches the old code and a benchmark shows the gain.
@@ -273,6 +273,7 @@ doc-style.zip
 
 verify-before-handoff.zip
   harden/SKILL.md
+  harden/code-rules.md
   harden/references/agents/{invariant-finder,test-auditor}.md
   harden/references/audit/audit-report.md
   shrink/SKILL.md
