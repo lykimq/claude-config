@@ -231,7 +231,7 @@ The checks a code change gets before you accept it.
    - docs: `doc-reviewer`, then `verifier` last for a results doc.
 3. It ends with a table of steps, each with its command and exit code or its findings. The line `verify-change: done` appears only when no step failed, read "not run" or was skipped without a reason.
 
-`/simplify`, `/code-review` and `/security-review` are Claude Code commands, not part of the package. In an agent without them, the skill runs the `code-auditor` brief, its own `correctness-review.md` and the `security-auditor` brief instead. Its readability step uses the project's own rules, or else `code-rules.md` in the skill folder (the `rules/code.md` of this repository). You start the rest by hand:
+`/simplify`, `/code-review` and `/security-review` are Claude Code commands, not part of the package. In an agent without them, the skill runs the `code-auditor` brief, its own `correctness-review.md` and the `security-auditor` brief instead. Its readability step uses the project's own rules, or else `code-rules.md` in the skill folder (the same rules as `rules/code.md` in this repository). You start the rest by hand:
 
 - `/harden`: property tests from past bug fixes, invariant checks and mutation testing. It lists the tests it would add or delete and waits for your OK.
 - `/speedup`: faster code, kept only if the output matches the old code and a benchmark shows the gain.

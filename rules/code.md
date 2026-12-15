@@ -22,7 +22,7 @@ Before writing:
 
 Size of a change:
 - Change as little as the task needs, in steps small enough to check: one behaviour or one function at a time, each with the test or command that proves it, run before the next step. A small step that fails points to its cause; a large one hides it.
-- A task is large when it touches more than about 3 files or 100 changed lines, changes shared code or a public interface, or has several separate behaviours. Then stop and write the plan before editing (Plan mode in Claude Code): the steps in order, the files each touches, the check after each step, and what could go wrong. Wait for approval of the plan.
+- A task is large when it touches more than about 3 files or 100 changed lines, changes shared code or a public interface, or has several separate behaviours. Then stop and write the plan before editing, in Plan mode where the agent has one: the steps in order, the files each touches, the check after each step, and what could go wrong. Wait for approval of the plan.
 - If a plan step turns out larger than expected, stop and re-plan; don't push on. Don't widen the scope mid-task to fix things you notice; list them for later.
 
 Structure:

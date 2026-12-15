@@ -24,7 +24,7 @@ Used by the skills and agents that profile, shrink, test or audit code<!-- plugi
 
 | Job | TypeScript / JavaScript | Go | Java |
 | :--- | :--- | :--- | :--- |
-| Format, lint, types, tests | `prettier --check .`, `eslint .`, `tsc --noEmit`, the project's `vitest run` or `jest` | `gofmt -l .`, `go vet ./...`, `staticcheck ./...`, `go test ./...` | `spotlessCheck` (Gradle) or `mvn spotless:check`, javac with Error Prone, `gradle test` or `mvn test` |
+| Format, lint, types, tests | `prettier --check .`, `eslint .`, `tsc --noEmit`, the project's `vitest run` or `jest` | `gofmt -l .`, `go vet ./...`, `staticcheck ./...`, `go test ./...` | `spotlessCheck` (Gradle) or `mvn spotless:check`, `gradle compileJava` or `mvn compile` (with Error Prone if the build configures it), `gradle test` or `mvn test` |
 | Duplication | `npx jscpd <path>` | `npx jscpd <path>`, `dupl` | `npx jscpd <path>`, PMD CPD |
 | Complexity | ESLint rule `complexity` | `gocyclo`, `gocognit` | PMD rule `CyclomaticComplexity` |
 | Profile | `node --cpu-prof`, `npx 0x <script>` | `go test -cpuprofile cpu.out`, then `go tool pprof` | async-profiler, JDK Flight Recorder |
