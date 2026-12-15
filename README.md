@@ -244,7 +244,7 @@ A whole-repository audit, for example before a repository goes public.
 
 1. Type `/audit` with the areas (`security`, `design`, `code`, `tests`, `docs`, `perf` or `all`) and an optional path. A full audit starts six read-only auditor briefs at once (security, design, code, test, docs, perf) and costs a lot of tokens.
 2. Claude opens the file for each critical and high finding and drops what it cannot confirm.
-3. The report goes to `.claude/audits/<date>-<areas>.md`: findings by severity with file, line, evidence and fix, the dropped ones with reasons, and what was not checked.
+3. The report goes to `.claude/audits/<date>-<areas>.md` (`audits/` outside Claude Code): findings by severity with file, line, evidence and fix, the dropped ones with reasons, and what was not checked.
 4. Claude asks which to fix. The audit changes no code.
 
 ### Build and files

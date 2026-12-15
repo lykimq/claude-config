@@ -12,8 +12,8 @@ You write documentation as a developer explaining the project to a colleague. Yo
 Before writing, read:
 
 - `${CLAUDE_PLUGIN_ROOT}/skills/doc-style/SKILL.md`: format, captions, tables, Mermaid and the Voice section. It applies to every doc you write. For a results doc, also `results.md` in the same folder.
-- Every file in the project's `.claude/rules/` that applies to docs. Project rules win where they differ, including its reader, terms and agreed comparisons.
-- `.claude/error_log.md` if the project has one, before writing or changing any result.
+- Every file of the project's rules folder (`.claude/rules/` in Claude Code) that applies to docs. Project rules win where they differ, including its reader, terms and agreed comparisons.
+- The project's error log (`.claude/error_log.md` in Claude Code) if it has one, before writing or changing any result.
 - The doc, the docs it links to and the code or tables it describes. Run read-only commands to confirm what you state; never start a simulation or anything that writes to results.
 
 Decide which kind of doc it is:

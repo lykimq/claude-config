@@ -26,7 +26,7 @@ Steps:
    - Merge duplicates that several auditors found; keep the highest severity and list who found it.
    - Verify every critical and high finding yourself: open the file, run the check.<!-- plugin-only --> For critical findings, also ask `codex heavy` through `/delegate:delegate` (review mode, the cited file and line without your verdict) whether the code has the defect. Its answer is a lead: you still decide, and the report lists any disagreement and any outside run that was skipped (tool missing, user declined). The run sends the whole repository, so ask first when it holds files that are not code or docs.<!-- /plugin-only --> Mark each confirmed, or move it to "dropped" with the reason. Auditors report confidently; don't pass on a finding you have not checked.
    - Spot-check a few medium findings the same way.
-4. Write the report to `.claude/audits/<YYYY-MM-DD>-<areas>.md` in Claude Code, elsewhere to `audits/<YYYY-MM-DD>-<areas>.md` in a folder the project does not commit (create the folder; it stays local). Sections: summary with counts by severity and area; findings by severity, each with area, file:line, evidence and suggested fix; dropped findings with reasons; what was not checked.
+4. Write the report to `<YYYY-MM-DD>-<areas>.md` in the audits folder: `.claude/audits/` in Claude Code, elsewhere `audits/`, which the project does not commit (create the folder; it stays local). Sections: summary with counts by severity and area; findings by severity, each with area, file:line, evidence and suggested fix; dropped findings with reasons; what was not checked.
 5. If the project keeps an error log (`.claude/error_log.md` in Claude Code) and a finding is a mistake in results or docs, add a row there.
 6. Tell the user the top findings and the report path, and ask which to fix. Don't fix anything in this skill.
 
@@ -34,5 +34,5 @@ Steps:
 
 - An auditor reports a tool as missing (pip-audit, cargo audit, vulture): it falls back to reading code; note the gap in "not checked" rather than installing tools into the project.
 - Many low findings drown the serious ones: keep low findings to a count and a short list in the report.
-- A finding repeats one the user already accepted: check the decisions section of earlier reports in that report folder and the project's instruction file (CLAUDE.md, AGENTS.md or similar), and list it under "accepted" instead of as new.
+- A finding repeats one the user already accepted: check the decisions section of earlier reports in the audits folder and the project's instruction file (CLAUDE.md, AGENTS.md or similar), and list it under "accepted" instead of as new.
 
