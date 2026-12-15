@@ -110,6 +110,17 @@ def test_missing_agent_stops_the_build_and_names_it() -> None:
         build_zips.build_package(without_agents)
 
 
+def test_verify_change_ships_a_fallback_for_each_built_in_command() -> None:
+    files = built("verify-before-handoff")
+    for name in (
+        "references/agents/code-auditor.md",
+        "references/agents/security-auditor.md",
+        "correctness-review.md",
+        "code-rules.md",
+    ):
+        assert f"verify-change/{name}" in files, name
+
+
 def test_missing_extra_file_stops_the_build_and_names_it() -> None:
     extra = build_zips.ExtraFile("rules/none.md", "verify:speedup", "none.md")
     package = build_zips.Package(

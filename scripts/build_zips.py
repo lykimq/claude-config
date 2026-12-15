@@ -81,6 +81,7 @@ PACKAGES = (
             "auditors:code-auditor",
             "auditors:invariant-finder",
             "auditors:perf-auditor",
+            "auditors:security-auditor",
             "auditors:test-auditor",
             "docs:doc-reviewer",
             "docs:verifier",
