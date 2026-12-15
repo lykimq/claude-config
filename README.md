@@ -85,7 +85,7 @@ The size is kept by a rule of its own: a detail goes to a path-scoped rule or a 
 - Tests that can fail: a new test must fail without the change. `/verify:harden` adds property tests (random inputs checked against a rule) and mutation testing (small bugs planted to see whether a test notices), which catch tests that pass no matter what.
 - Same behaviour, measured speed: `/verify:speedup` compares old and new output on the same inputs and keeps only gains a benchmark measures.
 - Denied git commands: `git-safety` denies push, rebase, amend, `--no-verify`, `git add .`, commands that delete work (`clean`, `checkout`, `branch -D`, `stash drop`) and identity overrides before they run, asks about git and gh calls it does not know, and `tests/` checks it on sample commands. Its [README](plugins/git-safety/README.md) lists what it misses.
-- Named tools: `/auditors:verify-tools` is one table, with a column each for Python, Rust, OCaml and Kotlin, of profilers, benchmarks, property testers, provers, mutation testers, fuzzers and coverage tools (Hypothesis, proptest, Kani, mutmut, cargo-mutants and more). Without a prover a result reads "held for N generated cases", never "proved".
+- Named tools: `/auditors:verify-tools` lists, per language (Python, Rust, OCaml, Kotlin, TypeScript/JavaScript, Go, Java), the check commands, duplicate and complexity finders, profilers, benchmarks, property testers, provers, mutation testers, fuzzers and coverage tools (Hypothesis, proptest, Kani, mutmut, cargo-mutants and more). Without a prover a result reads "held for N generated cases", never "proved".
 - Narrow permissions: my allowlist holds only read-only, checking or local and reversible commands; anything else asks me each time. Claude may run `git add` and `git commit`, nothing else that writes history.
 - Mistakes turned into rules: when I give the same instruction twice, it becomes one line in `CLAUDE.md`, and a rule with no exceptions becomes a hook or a deny rule. A project can keep `.claude/error_log.md`; the doc checkers (`doc-reviewer` and `verifier`, see [Research and docs](#research-and-docs), and `docs-auditor`, which compares all docs with the code) tag each finding with the past mistake it matches, and `doc-writer` reads it before changing a result.
 
@@ -189,10 +189,10 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 | `interview-me` | `interview-me` | 0 |
 | `android-ui` | `android-ui` | 0 |
 | `doc-style` | `doc-style` | 1 |
-| `verify-before-handoff` | `verify-change`, `harden`, `shrink`, `speedup`, `verify-tools` | 7 |
+| `verify-before-handoff` | `verify-change`, `harden`, `shrink`, `speedup`, `verify-tools` | 8 |
 | `repo-audit` | `audit`, `verify-tools` | 6 |
 
-`verify-tools` is one table of profilers, benchmarks, property testers, provers, mutation testers and coverage tools for Python, Rust, OCaml and Kotlin. The skills that profile, test or audit code look their tools up in it, so both packages hold it. `delegate` and `config-audit` are not packed: they rely on a hook, scripts and a timer.
+`verify-tools` lists check commands, duplicate and complexity finders, profilers, benchmarks, property testers, provers, mutation testers and coverage tools for Python, Rust, OCaml, Kotlin, TypeScript/JavaScript, Go and Java. The skills that profile, test or audit code look their tools up in it, so both packages hold it. `delegate` and `config-audit` are not packed: they rely on a hook, scripts and a timer.
 
 ### interview-me
 
@@ -222,16 +222,16 @@ One format and voice for Markdown docs. It loads when you ask Claude to write or
 
 The checks a code change gets before you accept it.
 
-1. After a task that changed code, type `/verify-change`. It runs the project checks, `/simplify`, the tests (a new test must fail without the change) and `/code-review`.
+1. After a task that changed code, type `/verify-change`. It runs the project checks, `/simplify`, the tests (a new test must fail without the change) and `/code-review`. When the project names no check commands, it looks for them in the build files.
 2. It adds what the diff needs, with the briefs in its `references/agents/`:
    - core logic: `invariant-finder`;
    - a hot loop: `perf-auditor`;
    - input, files or network: `/security-review`;
    - something a user sees: a real run;
    - docs: `doc-reviewer`, then `verifier` last for a results doc.
-3. It ends with a table of steps and results. The line `verify-change: done` appears only when no step failed or was skipped without a reason.
+3. It ends with a table of steps, each with its command and exit code or its findings. The line `verify-change: done` appears only when no step failed, read "not run" or was skipped without a reason.
 
-`/simplify`, `/code-review` and `/security-review` are Claude Code commands, not part of the package. You start the rest by hand:
+`/simplify`, `/code-review` and `/security-review` are Claude Code commands, not part of the package. In an agent without them, the skill runs the `code-auditor` brief, its own `correctness-review.md` and the `security-auditor` brief instead. Its readability step uses the project's own rules, or else `code-rules.md` in the skill folder (the `rules/code.md` of this repository). You start the rest by hand:
 
 - `/harden`: property tests from past bug fixes, invariant checks and mutation testing. It lists the tests it would add or delete and waits for your OK.
 - `/speedup`: faster code, kept only if the output matches the old code and a benchmark shows the gain.
@@ -282,7 +282,9 @@ verify-before-handoff.zip
   speedup/references/agents/perf-auditor.md
   speedup/references/audit/audit-report.md
   verify-change/SKILL.md
-  verify-change/references/agents/{commit-planner,doc-reviewer,invariant-finder,perf-auditor,verifier}.md
+  verify-change/code-rules.md
+  verify-change/correctness-review.md
+  verify-change/references/agents/{code-auditor,commit-planner,doc-reviewer,invariant-finder,perf-auditor,security-auditor,verifier}.md
   verify-change/references/audit/audit-report.md
   verify-change/references/doc-style/{ai-writing-signs,doc-style,results}.md
   verify-tools/SKILL.md
