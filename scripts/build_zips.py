@@ -43,7 +43,9 @@ BRIEF_NOTE = (
     "## Subagent briefs\n\n"
     "Paths in a brief are relative to this skill's folder. A brief in `references/agents/` is the prompt of one subagent. To use one, start a "
     "subagent with the brief's text plus the task. Each brief lists the tools its agent may "
-    "use; a subagent never edits files unless its brief says it may.\n"
+    "use; a subagent never edits files unless its brief says it may. The tool names are "
+    "Claude Code's: Read, Grep and Glob read and search files, Bash runs commands. Where the "
+    "agent cannot start a subagent, follow the brief yourself and keep its rule on edits.\n"
 )
 
 
