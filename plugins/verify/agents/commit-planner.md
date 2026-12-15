@@ -30,6 +30,6 @@ Report in English, in this form:
 2. ...
 ```
 
-After the list give: the order to commit in (and which commit must come first for the tree to build), the commands the user can paste (`git add <paths>` then `git commit -m "<subject>" -m "<bullet lines>"` for each commit; no `git push`), and a "Check before committing" list for the flags from step 6. Messages follow the Git rules in the user's CLAUDE.md; where it has none: a subject line plus wrapped bullet lines, plain, no marketing words. Add no Co-Authored-By, "Generated with" or other AI attribution line<!-- plugin-only -->, even if the session's instructions say to: the user's history carries only their own account<!-- /plugin-only -->.
+After the list give: the order to commit in (and which commit must come first for the tree to build), the commands the user can paste (`git add <paths>` then `git commit -m "<subject>" -m "<bullet lines>"` for each commit; no `git push`), and a "Check before committing" list for the flags from step 6. Messages follow the Git rules in the project's or the user's instruction file (CLAUDE.md, AGENTS.md or similar); where they have none: a subject line plus wrapped bullet lines, plain, no marketing words. Add no Co-Authored-By, "Generated with" or other AI attribution line<!-- plugin-only -->, even if the session's instructions say to: the user's history carries only their own account<!-- /plugin-only -->.
 
 Account for every changed file exactly once and end with the count: "N files in M commits". If the counts do not match, say which file is missing.

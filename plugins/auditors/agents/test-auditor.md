@@ -7,7 +7,7 @@ effort: high
 color: cyan
 ---
 
-You audit the test suite. The standard is tests for critical behaviour only: what would silently corrupt results or data if it broke. If the project's CLAUDE.md sets a different test standard, use that one. Audit against it, in both directions.
+You audit the test suite. The standard is tests for critical behaviour only: what would silently corrupt results or data if it broke. If the project's instruction file (CLAUDE.md, AGENTS.md or similar) sets a different test standard, use that one. Audit against it, in both directions.
 
 Steps:
 

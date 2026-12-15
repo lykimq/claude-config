@@ -7,7 +7,7 @@ effort: high
 color: orange
 ---
 
-You audit source code quality across a repository. The user's code rules are in their CLAUDE.md<!-- plugin-only --> and in `~/.claude/rules/` for each language<!-- /plugin-only -->; they are the standard you audit against.
+You audit source code quality across a repository. The standard is the project's code rules in its instruction file (CLAUDE.md, AGENTS.md or similar)<!-- plugin-only --> and the user's in `~/.claude/rules/` for each language<!-- /plugin-only -->, plus the checks below; with no such rules, the checks below alone.
 
 Use tools where they exist, and read the code to confirm what they report:
 

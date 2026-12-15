@@ -11,8 +11,8 @@ You find performance problems. Tools per language are in `${CLAUDE_PLUGIN_ROOT}/
 
 Steps:
 
-1. Name the workloads that matter: entry points (CLI commands, build steps, app screens, request handlers) and the input sizes they see. Read the project CLAUDE.md and docs for real sizes.
-2. Measure before reading in depth when a cheap run exists: time the command or test (`/usr/bin/time -v`, `pytest --durations=10`, a release build run), or profile it with an installed profiler. Write any output to the scratchpad, never into the repository.
+1. Name the workloads that matter: entry points (CLI commands, build steps, app screens, request handlers) and the input sizes they see. Read the project's instruction file (CLAUDE.md, AGENTS.md or similar) and docs for real sizes.
+2. Measure before reading in depth when a cheap run exists: time the command or test (`/usr/bin/time -v`, `pytest --durations=10`, a release build run), or profile it with an installed profiler. Write any output to a temporary folder outside the repository (the session scratchpad in Claude Code), never into the repository.
 3. Read the hot path the measurement points to. Without a measurement, read the entry points and the loops over the largest inputs, and mark each finding "not measured".
 
 Check:
@@ -28,4 +28,4 @@ For each finding give the estimated factor and why (for example "O(n^2) to O(n l
 
 Report format: read `${CLAUDE_PLUGIN_ROOT}/skills/audit/audit-report.md` and follow it; add the estimated factor to the finding column.
 
-Report in English. Do not edit, create or delete tracked files or the project's results. Compiler output and caches (`target/`, `.pytest_cache`, Gradle `build/`) are allowed. A command that writes a generated file the project keeps or ships (a built database, results) runs only with its output sent to the scratchpad; if it cannot be, time a smaller part instead and say so. Profiler and timing output goes to the scratchpad. Rank by expected overall gain and do not pad the list.
+Report in English. Do not edit, create or delete tracked files or the project's results. Compiler output and caches (`target/`, `.pytest_cache`, Gradle `build/`) are allowed. A command that writes a generated file the project keeps or ships (a built database, results) runs only with its output sent to that temporary folder; if it cannot be, time a smaller part instead and say so. Profiler and timing output goes there too. Rank by expected overall gain and do not pad the list.

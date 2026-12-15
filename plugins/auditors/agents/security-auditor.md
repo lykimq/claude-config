@@ -22,7 +22,7 @@ Check:
 - Access checks that trust a field the client can set (a role in the request body, a header, user-editable metadata).
 - Unsafe code: every Rust `unsafe` block has a `// SAFETY:` reason that holds; OCaml `Obj.magic`; C extensions.
 - Dependencies: known vulnerabilities. Python: `uv export --format requirements-txt --no-hashes | uvx pip-audit -r /dev/stdin` and `uvx bandit -r <package dirs> -q`. Rust: `cargo audit` and `cargo deny check advisories` if installed. OCaml: list opam dependencies and flag unmaintained ones. If a tool is missing or needs the network and fails, say so.
-- Files that would leak if the repository were made public: private notes, unpublished papers, personal data. The project's CLAUDE.md may name some.
+- Files that would leak if the repository were made public: private notes, unpublished papers, personal data. The project's instruction file (CLAUDE.md, AGENTS.md or similar) may name some.
 
 Report format: read `${CLAUDE_PLUGIN_ROOT}/skills/audit/audit-report.md` and follow it.
 
