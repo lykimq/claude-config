@@ -7,16 +7,16 @@ argument-hint: "[bugs|invariants|mutation|all] [path]"
 
 # Harden
 
-Arguments: the parts to run (default `all`, in the order below) and a scope (default the repository). Tools per language: the skill `/auditors:verify-tools`.<!-- plugin-only --> The agents and that skill come from the auditors plugin; if it is not installed, say so and stop before step 1. Test rules (few tests, one behaviour each, shown to fail first) and the size rule that sends a large change to Plan mode are in the user's code rules (`~/.claude/rules/code.md` when the starter is installed).<!-- /plugin-only -->
+Arguments: the parts to run (default `all`, in the order below) and a scope (default the repository). Tools per language: the skill `/auditors:verify-tools`.<!-- plugin-only --> The agents and that skill come from the auditors plugin; if it is not installed, say so and stop before step 1.<!-- /plugin-only --> Test rules (few tests, one behaviour each, shown to fail first) and the size rule for a large change are in the project's code rules when it has them (its instruction file: CLAUDE.md, AGENTS.md or similar), otherwise in `code-rules.md` in this folder<!-- plugin-only -->; in the plugin the same rules are `~/.claude/rules/code.md` when the starter is installed<!-- /plugin-only -->.
 
-Before editing, say which parts will run, which tools are installed and the rough cost, and list the tests you would add and delete. Adding a test dependency needs the user's OK; a list over the size rule goes through Plan mode.
+Before editing, say which parts will run, which tools are installed and the rough cost, and list the tests you would add and delete. Adding a test dependency needs the user's OK; a list over the size rule needs a plan the user approves before editing (Plan mode in Claude Code).
 
 ## bugs
 
 1. List fix commits: `git log --oneline -i -E --grep='fix|bug|wrong|crash'`, plus commits that added a test function (`git log --oneline -G'def test_|fn [a-z_]+\(\)|@Test|let%test|Alcotest' -- <test dirs>`). Read each diff.
 2. For each, state in one line the general rule the bug broke. If there is none (a typo, a one-off), skip it or keep its plain regression test.
 3. Group fixes that broke the same rule; write one property test per rule with the property library, fixed seed.
-4. Show it fails before the fix: a scratch worktree in the scratchpad at `<fix>^` (`git worktree add`), copy the new test file into it, run it there and paste the failure; then show it passes on HEAD. Remove the worktree only after the user agrees. If the old commit does not build, say so and name the check used instead.
+4. Show it fails before the fix: a scratch worktree at `<fix>^` in a temporary folder outside the repository (the session scratchpad in Claude Code) (`git worktree add`), copy the new test file into it, run it there and paste the failure; then show it passes on HEAD. Remove the worktree only after the user agrees. If the old commit does not build, say so and name the check used instead.
 5. Delete example tests the property now covers, in the same step.
 
 ## invariants
@@ -27,9 +27,9 @@ Before editing, say which parts will run, which tools are installed and the roug
 
 ## mutation
 
-1. Take the critical modules from the project CLAUDE.md, or else run `auditors:test-auditor` and use its list. Run the mutation tester on those only and paste the score.
+1. Take the critical modules from the project's instruction file (CLAUDE.md, AGENTS.md or similar), or else run `auditors:test-auditor` and use its list. Run the mutation tester on those only and paste the score.
 2. For the surviving mutants, add the fewest tests that kill them (one test may kill several), or mark a mutant equivalent with the reason. Don't add a test that only pins a constant, a log line or a message. Rerun and paste the new score.
 
 ## Report
 
-Per part: tests added, tests deleted, net test count and suite run time before and after, and the outcome table. Commit per part once its checks pass, if the Git rules in CLAUDE.md allow commits.
+Per part: tests added, tests deleted, net test count and suite run time before and after, and the outcome table. Commit per part once its checks pass, if the project's Git rules allow commits; with no such rules, ask the user first, and stage only the part's files by name.

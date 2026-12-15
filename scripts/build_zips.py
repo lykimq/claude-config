@@ -87,7 +87,10 @@ PACKAGES = (
             "docs:verifier",
             "verify:commit-planner",
         ),
-        (ExtraFile("rules/code.md", "verify:verify-change", "code-rules.md"),),
+        (
+            ExtraFile("rules/code.md", "verify:verify-change", "code-rules.md"),
+            ExtraFile("rules/code.md", "verify:harden", "code-rules.md"),
+        ),
     ),
     Package(
         "repo-audit",
