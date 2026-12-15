@@ -10,7 +10,7 @@ The user leaves with a decision they can state in a few lines. The result is tha
 
 ## Rounds
 
-1. Read the idea as stated. Skim the project notes that bear on it (CLAUDE.md, design notes, `docs/`) so you do not ask what they already answer.
+1. Read the idea as stated. Skim the project notes that bear on it (the instruction file such as CLAUDE.md or AGENTS.md, design notes, `docs/`) so you do not ask what they already answer.
 2. Write down the unknowns, and for each one the answer it waits on.
 3. Ask together, as a numbered list, every unknown that waits on nothing. Hold back any question whose wording depends on an answer you do not have yet.
 4. After each question, give the answer you would pick and one line of reason, so the user can reply "yes" or correct it.

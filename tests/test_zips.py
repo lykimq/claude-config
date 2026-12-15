@@ -23,6 +23,16 @@ built = functools.cache(
 )
 GLUED_SENTENCES = re.compile(r"[a-z`)]\.[A-Z][a-z]")
 NAMES = [item.name for item in PACKAGES]
+# A buyer's agent may have none of these, so each mention names what to use instead.
+FALLBACKS = {
+    "CLAUDE.md": ("AGENTS.md",),
+    "scratchpad": ("in Claude Code",),
+    "Edit tool": ("in Claude Code",),
+    "Plan mode": ("in Claude Code", "where the agent has one"),
+    "Read tool": ("in Claude Code",),
+}
+# A paragraph is one line, so the fallback must follow each mention, not sit anywhere on it.
+FALLBACK_WINDOW = 60
 
 
 @pytest.mark.parametrize("package", PACKAGES, ids=NAMES)
@@ -121,10 +131,21 @@ def test_verify_change_ships_a_fallback_for_each_built_in_command() -> None:
         assert f"verify-change/{name}" in files, name
 
 
-def test_packaged_skills_do_not_take_their_checks_from_claude_md() -> None:
-    for package in PACKAGES:
-        for name, data in built(package.name).items():
-            assert b"CLAUDE.md names them" not in data, name
+def test_harden_ships_the_code_rules_it_names() -> None:
+    assert "harden/code-rules.md" in built("verify-before-handoff")
+
+
+@pytest.mark.parametrize("package", PACKAGES, ids=NAMES)
+def test_each_claude_code_term_is_followed_by_its_fallback(package) -> None:
+    for name, data in built(package.name).items():
+        text = data.decode()
+        for term, fallbacks in FALLBACKS.items():
+            for found in re.finditer(re.escape(term), text):
+                after = text[found.start() : found.end() + FALLBACK_WINDOW]
+                line = text.count("\n", 0, found.start()) + 1
+                assert any(f in after for f in fallbacks), (
+                    f"{name}:{line} names {term} with no fallback after it: {after!r}"
+                )
 
 
 def test_missing_extra_file_stops_the_build_and_names_it() -> None:

@@ -34,5 +34,5 @@ Steps:
 
 - An auditor reports a tool as missing (pip-audit, cargo audit, vulture): it falls back to reading code; note the gap in "not checked" rather than installing tools into the project.
 - Many low findings drown the serious ones: keep low findings to a count and a short list in the report.
-- A finding repeats one the user already accepted: check the decisions section of earlier reports in `.claude/audits/` and the project CLAUDE.md, and list it under "accepted" instead of as new.
+- A finding repeats one the user already accepted: check the decisions section of earlier reports in `.claude/audits/` and the project's instruction file (CLAUDE.md, AGENTS.md or similar), and list it under "accepted" instead of as new.
 
