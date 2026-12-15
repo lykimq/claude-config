@@ -6,12 +6,12 @@ argument-hint: "[base ref, default HEAD]"
 
 # Verify a change
 
-Scope: the uncommitted diff against the base ref. Tools per language: the skill `/auditors:verify-tools`. Each step that edits code is followed by the project checks again.<!-- plugin-only --> Agents named `auditors:...` and `docs:...` come from the auditors and docs plugins; when one is not installed, the report says which step ran without it.<!-- /plugin-only -->
+Scope: the uncommitted diff against the base ref (default HEAD), plus new files that git does not ignore. Tools per language: the skill `/auditors:verify-tools`. Each step that edits code is followed by the project checks again.<!-- plugin-only --> Agents named `auditors:...` and `docs:...` come from the auditors and docs plugins; when one is not installed, the report says which step ran without it.<!-- /plugin-only -->
 
 ## 0. Classify the diff
 
-Read `git diff --stat` and the diff. Note which apply:
-- core: parsers, builders, algorithms, data model, schema, or a rule from the project CLAUDE.md;
+Read `git diff --stat`, the diff, and the new files that `git ls-files --others --exclude-standard` lists. Note which apply:
+- core: parsers, builders, algorithms, data model, schema, or a rule from the project's instruction file (CLAUDE.md, AGENTS.md or similar);
 - hot: a loop over large inputs, queries, startup, the UI thread;
 - boundary: user input, files, network, permissions, secrets, an LLM call;
 - visible: something a user sees or does;
@@ -19,7 +19,7 @@ Read `git diff --stat` and the diff. Note which apply:
 
 ## 1. Project checks
 
-Formatter, linter, type checker and tests as the project CLAUDE.md names them. Paste each command and its result. Fix failures before going on.
+Formatter, linter, type checker and tests, as the project's instruction file names them. When it names none, take them from the Makefile, `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `build.gradle` or `pom.xml` and the CI workflow, and else from the "Format, lint, types, tests" row of `/auditors:verify-tools`. Report four rows (format, lint, types, tests), each with the command and its exit code, or "none found" with the files searched. Paste each command and its result. Fix failures before going on.
 
 ## 2. Readability
 
@@ -44,6 +44,6 @@ Run `/code-review` on the final diff: level `high` when core or boundary applies
 
 ## 6. Report and commit
 
-A table with one row per step: check, the command, agent or file that ran it (for example `/code-review` or `correctness-review.md`), result. Steps 1 to 4 are never skipped; step 5 checks that do not apply are listed with the reason (for example "not hot: no loop over large inputs"). End the report with the line `verify-change: done`, on its own line<!-- plugin-only -->; this plugin's Stop hook `remind_verify_change.py` counts a run only from that line<!-- /plugin-only -->. Never write it when a step failed or was skipped without a reason. If code changes after it, rerun steps 1 to 4 and end the new report with the line again. Then commit if the Git rules in CLAUDE.md allow commits; use `verify:commit-planner` only when the diff holds more than one task.
+A table with one row per step: check, the command, agent or file that ran it (for example `/code-review` or `correctness-review.md`), result. A result is the exit code and the last output line of each command, or the finding count with the file:line of each finding; a row with neither reads "not run". Steps 1 to 4 are never skipped; step 5 checks that do not apply are listed with the reason (for example "not hot: no loop over large inputs"). End the report with the line `verify-change: done`, on its own line<!-- plugin-only -->; this plugin's Stop hook `remind_verify_change.py` counts a run only from that line<!-- /plugin-only -->. Never write it when a step failed, reads "not run", or was skipped without a reason. If code changes after it, rerun steps 1 to 4 and end the new report with the line again. Then commit if the project's Git rules allow commits; with no such rules, ask the user first, and stage only the files of the task by name; use `verify:commit-planner` only when the diff holds more than one task.
 
 Cost: steps 1 to 4 always run, step 2 possibly without agents; step 5 runs only what applies.<!-- plugin-only --> Output, model and review-level rules that keep tokens down are in `~/.claude/guides/agents.md`, "Cost and context", when the starter from this repository is installed.<!-- /plugin-only -->

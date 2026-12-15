@@ -121,6 +121,12 @@ def test_verify_change_ships_a_fallback_for_each_built_in_command() -> None:
         assert f"verify-change/{name}" in files, name
 
 
+def test_packaged_skills_do_not_take_their_checks_from_claude_md() -> None:
+    for package in PACKAGES:
+        for name, data in built(package.name).items():
+            assert b"CLAUDE.md names them" not in data, name
+
+
 def test_missing_extra_file_stops_the_build_and_names_it() -> None:
     extra = build_zips.ExtraFile("rules/none.md", "verify:speedup", "none.md")
     package = build_zips.Package(
