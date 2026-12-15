@@ -30,6 +30,7 @@ FALLBACKS = {
     "Edit tool": ("in Claude Code",),
     "Plan mode": ("in Claude Code", "where the agent has one"),
     "Read tool": ("in Claude Code",),
+    ".claude/": ("in Claude Code",),
 }
 # A paragraph is one line, so the fallback must follow each mention, not sit anywhere on it.
 FALLBACK_WINDOW = 60

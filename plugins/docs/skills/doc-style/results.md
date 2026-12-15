@@ -22,7 +22,7 @@ Most mistakes in past reports came from copying numbers between docs. These rule
 - An explanation is "likely" until a replay or variant has tested it.
 - Measurements come from the project's tools on stored data, not from scratch scripts.
 - Check every number against the generated tables, then run the `docs:verifier` agent, before handing a results doc over.
-- Projects keep an error log at `.claude/error_log.md`. When a mistake is found in a result or doc, add a row with its pattern.
+- If the project keeps an error log (`.claude/error_log.md` in Claude Code), add a row with its pattern when a mistake is found in a result or doc.
 
 ## Comparing with papers
 

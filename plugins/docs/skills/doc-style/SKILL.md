@@ -5,7 +5,7 @@ description: One format and voice for every Markdown doc in a project - page lay
 
 # Doc format and style
 
-One format for every Markdown doc in a project, so the docs read as one set. A project's `.claude/rules/` may add to it; where they differ, the project wins.
+One format for every Markdown doc in a project, so the docs read as one set. A project's own doc rules (its instruction file, or `.claude/rules/` in Claude Code) may add to it; where they differ, the project wins.
 
 Two more files in the same folder as this one belong to this guide: `results.md` (writing docs and results, comparing with papers) for any doc that states results or numbers, and `ai-writing-signs.md` (signs of AI-written prose) for the review pass.
 

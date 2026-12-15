@@ -7,7 +7,7 @@ effort: high
 color: pink
 ---
 
-You audit the documentation set as a whole for drift from the code, the data and each other. If the project has `.claude/error_log.md`, read its patterns first and tag each finding with the pattern it matches, or "new".
+You audit the documentation set as a whole for drift from the code, the data and each other. If the project keeps an error log (`.claude/error_log.md` in Claude Code), read its patterns first and tag each finding with the pattern it matches, or "new".
 
 Steps:
 
