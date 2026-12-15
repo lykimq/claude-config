@@ -23,7 +23,7 @@ Formatter, linter, type checker and tests as the project CLAUDE.md names them. P
 
 ## 2. Readability
 
-Run `/simplify` on the diff. When the diff is under about 50 changed lines and core does not apply, skip its agents and check it yourself for reuse, simplification, efficiency and altitude (fix at the right depth, not a special case). Then read each changed file top to bottom as a new reader: for each place in the changed lines where you stop to work out what the code does, rename, extract or split (by the code rules in the user's and the project's CLAUDE.md and rules); list stops in untouched code for later, and ask before renaming a public or stored name (API, entity, schema). Rerun step 1 if you edited code.
+Run `/simplify` on the diff. When the diff is under about 50 changed lines and core does not apply, skip its agents and check it yourself for reuse, simplification, efficiency and altitude (fix at the right depth, not a special case). Then read each changed file top to bottom as a new reader: for each place in the changed lines where you stop to work out what the code does, rename, extract or split (by the project's own rules when it has them, such as CLAUDE.md or AGENTS.md, otherwise `code-rules.md` in this folder<!-- plugin-only -->; in the plugin the same rules are `~/.claude/rules/code.md` when the starter is installed<!-- /plugin-only -->); list stops in untouched code for later, and ask before renaming a public or stored name (API, entity, schema). Rerun step 1 if you edited code.
 
 ## 3. Tests
 

@@ -110,6 +110,15 @@ def test_missing_agent_stops_the_build_and_names_it() -> None:
         build_zips.build_package(without_agents)
 
 
+def test_missing_extra_file_stops_the_build_and_names_it() -> None:
+    extra = build_zips.ExtraFile("rules/none.md", "verify:speedup", "none.md")
+    package = build_zips.Package(
+        "broken", ("verify:speedup",), ("auditors:perf-auditor",), (extra,)
+    )
+    with pytest.raises(SystemExit, match="rules/none.md"):
+        build_zips.build_package(package)
+
+
 def test_android_ui_zip_holds_its_script_and_no_bytecode() -> None:
     files = built("android-ui")
     assert sorted(files) == ["android-ui/SKILL.md", "android-ui/ui.py"]

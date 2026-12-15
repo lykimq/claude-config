@@ -48,10 +48,20 @@ BRIEF_NOTE = (
 
 
 @dataclass(frozen=True)
+class ExtraFile:
+    """A repository file outside plugins/ that one skill of a package carries."""
+
+    source: str
+    skill: str
+    target: str
+
+
+@dataclass(frozen=True)
 class Package:
     name: str
     skills: tuple[str, ...]
     agents: tuple[str, ...] = ()
+    extra: tuple[ExtraFile, ...] = ()
 
 
 PACKAGES = (
@@ -76,6 +86,7 @@ PACKAGES = (
             "docs:verifier",
             "verify:commit-planner",
         ),
+        (ExtraFile("rules/code.md", "verify:verify-change", "code-rules.md"),),
     ),
     Package(
         "repo-audit",
@@ -172,7 +183,11 @@ class SkillBuild:
 
     def rewrite(self, text: str, source: Path) -> str:
         text = self.drop_plugin_only(text, source)
-        plugin = source.relative_to(PLUGINS).parts[0]
+        plugin = (
+            source.relative_to(PLUGINS).parts[0]
+            if source.is_relative_to(PLUGINS)
+            else ""
+        )
         text = ROOT_PATH.sub(lambda m: self.swap_path(m, plugin, source), text)
         text = REF.sub(lambda m: self.swap_ref(m, source), text)
         for found in FORBIDDEN.finditer(text):
@@ -253,6 +268,15 @@ class SkillBuild:
         brief = f"# {fields.get('name', ref)}\n\nAllowed tools: {fields.get('tools', '')}\n\n{rewritten}"
         self.files[f"references/agents/{split_ref(ref)[1]}.md"] = brief.encode()
 
+    def add_extra(self, extra: ExtraFile) -> None:
+        source = REPO / extra.source
+        if not source.is_file():
+            raise SystemExit(
+                f"package {self.package.name!r}: extra file {extra.source} does not exist"
+            )
+        _, body = split_frontmatter(source.read_text(), source)
+        self.files[extra.target] = self.rewrite(body, source).lstrip("\n").encode()
+
     def build(self) -> dict[str, bytes]:
         for path in sorted(self.source_dir.rglob("*")):
             if "__pycache__" in path.parts:
@@ -264,6 +288,9 @@ class SkillBuild:
                 if rel == "SKILL.md":
                     text = standard_frontmatter(text, path)
                 self.files[rel] = text.encode()
+        for extra in self.package.extra:
+            if skill_dir(extra.skill) == self.source_dir:
+                self.add_extra(extra)
         added: set[str] = set()
         while pending := self.agents - added:
             ref = min(pending)

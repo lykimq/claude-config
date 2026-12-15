@@ -13,7 +13,7 @@ paths:
 
 # Code
 
-These rules apply to every language. Language rules for Python, Rust, OCaml and Kotlin are in `~/.claude/rules/`. A project's own conventions win where they differ.
+These rules apply to every language.<!-- plugin-only --> Language rules for Python, Rust, OCaml and Kotlin are in `~/.claude/rules/`.<!-- /plugin-only --> A project's own conventions win where they differ.
 
 Before writing:
 - Read the surrounding code and match its naming, structure and idioms.
@@ -22,7 +22,7 @@ Before writing:
 
 Size of a change:
 - Change as little as the task needs, in steps small enough to check: one behaviour or one function at a time, each with the test or command that proves it, run before the next step. A small step that fails points to its cause; a large one hides it.
-- A task is large when it touches more than about 3 files or 100 changed lines, changes shared code or a public interface, or has several separate behaviours. Then stop, switch to Plan mode, and write the plan before editing: the steps in order, the files each touches, the check after each step, and what could go wrong. Wait for approval of the plan.
+- A task is large when it touches more than about 3 files or 100 changed lines, changes shared code or a public interface, or has several separate behaviours. Then stop and write the plan before editing (Plan mode in Claude Code): the steps in order, the files each touches, the check after each step, and what could go wrong. Wait for approval of the plan.
 - If a plan step turns out larger than expected, stop and re-plan; don't push on. Don't widen the scope mid-task to fix things you notice; list them for later.
 
 Structure:
@@ -63,12 +63,12 @@ Errors:
 - Validate at the system boundary (user input, files, external APIs). Don't add checks for cases that can't happen, and no code for hypothetical future needs.
 
 Comments and docs:
-- A comment says why: the rule or what it avoids. One short line in plain, human wording, two at most. Never a multi-line explanatory block that reads as AI-written (no worked examples, no "which may itself hold ..."). Don't restate what the code says; rename or extract so the code says it. The same limit holds for module and class docstrings; the comment-limit plugin's PostToolUse hook blocks a Python or Kotlin docstring or comment block over two lines.
+- A comment says why: the rule or what it avoids. One short line in plain, human wording, two at most. Never a multi-line explanatory block that reads as AI-written (no worked examples, no "which may itself hold ..."). Don't restate what the code says; rename or extract so the code says it. The same limit holds for module and class docstrings.<!-- plugin-only --> The comment-limit plugin's PostToolUse hook blocks a Python or Kotlin docstring or comment block over two lines.<!-- /plugin-only -->
 - When code is outdated or wrong, change the code and its comment together. A comment never says "would be" or "possibly"; if it needs that, extract a named function instead.
 - No narration of the work: no "Now we", "Let's", "First I", "Fixed bug", "Updated to", no thinking out loud, no dates or history, no references to report sections.
 - No TODO without the reason and the condition for doing it.
 - API docs use the language's standard form (rustdoc, docstrings, odoc), kept short.
-- A docstring opens with one line of at most about 80 characters saying what the function returns or does, in plain words. Add at most one short sentence, and only for what a caller needs (the None case, a limit). Never describe the algorithm, its steps or why it is correct; that belongs in the code or the docs. No "from paper X, Algorithm Y" in a docstring or comment: say what the function does. The research plugin's PostToolUse hook flags one after each Edit or Write; papers, definitions and pages go to the docs.
+- A docstring opens with one line of at most about 80 characters saying what the function returns or does, in plain words. Add at most one short sentence, and only for what a caller needs (the None case, a limit). Never describe the algorithm, its steps or why it is correct; that belongs in the code or the docs. No "from paper X, Algorithm Y" in a docstring or comment: say what the function does.<!-- plugin-only --> The research plugin's PostToolUse hook flags one after each Edit or Write.<!-- /plugin-only --> Papers, definitions and pages go to the docs.
 
 Tests:
 - Test critical behaviour only: what would silently corrupt results or data if it broke. That means invariants, known cases from a source, and a regression test for each fixed bug that could recur. A new test is shown to fail without the change it covers, not only to pass with it.
@@ -80,7 +80,7 @@ Tests:
 
 Before hand-off:
 - The formatter, linter, type checker and tests pass. Report the commands run and their result.
-- Run the app or command yourself instead of asking me to run it. Ask only when a permission is denied or the step needs something only I have (a device, a login, a licence to accept).
+- Run the app or command yourself instead of asking the user to run it. Ask only when a permission is denied or the step needs something only the user has (a device, a login, a licence to accept).
 - When behaviour changes, update the docs that describe it and the CHANGELOG (if the project has one) in the same change. When code is removed, remove or update the docs that describe it.
 - Never get past a failing check by bypassing it (`--no-verify`, skipped or deleted tests) or by deleting files you don't recognise.
 - Before code feeds a long run, check it on a known case and trace every constant to a source or a stated choice. Stop and report when a number can't be traced.
