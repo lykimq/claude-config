@@ -18,6 +18,7 @@ EDIT_TOOLS = ("Edit", "Write")
 DONE = "verify-change: done"
 REASON = (
     "Code was edited after the last finished /verify:verify-change. Run that skill now, "
+    "on the fix alone when a full run came before (its section 'After a fix'), "
     "or, if the task is not finished (you are asking the user something or waiting on them), "
     "say so in one line and stop."
 )

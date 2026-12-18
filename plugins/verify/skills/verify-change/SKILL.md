@@ -38,7 +38,7 @@ Run `/code-review` on the final diff and the new files from step 0 (name them in
 Sort each finding. It is blocking, and fixed now, only when it makes a project check fail, breaks the behaviour the change adds or fixes (wrong result, crash, data loss) on an input you can name, or is a security hole or data leak in the changed lines. Every other finding is listed in the report and not fixed: nits, style, `pre_existing` bugs, bugs in code the diff does not touch, and possible problems with no concrete failing input. This sorting applies to the reviews of step 5 too.
 
 - No blocking finding: step 4 is done after this one review. Do not review again.
-- Blocking findings: fix only those, rerun step 1, and run `/code-review` once more on the fixed lines. This second round is the last; its non-blocking findings are listed, not fixed. If it still finds a blocking finding, stop and ask the user, with the finding and the fix you would make.
+- Blocking findings: fix all of them together, then verify the fix as in "After a fix" below; its `/code-review` is the second round. This second round is the last; its non-blocking findings are listed, not fixed. If it still finds a blocking finding, stop and ask the user, with the finding and the fix you would make.
 
 ## 5. By what the change touches
 
@@ -49,6 +49,21 @@ Sort each finding. It is blocking, and fixed now, only when it makes a project c
 
 ## 6. Report and commit
 
-A table with one row per step: check, the command, agent or file that ran it (for example `/code-review` or `correctness-review.md`), result. A result is the exit code and the last output line of each command, or the finding count with the file:line of each finding; a row with neither reads "not run". Steps 1 to 4 are never skipped; step 5 checks that do not apply are listed with the reason (for example "not hot: no loop over large inputs"), and a step 5 check that applies but cannot run is listed with the cause (for example "no emulator") for the user to accept. End the report with the line `verify-change: done`, on its own line<!-- plugin-only -->; this plugin's Stop hook `remind_verify_change.py` counts a run only from that line<!-- /plugin-only -->. Never write it when a step failed, reads "not run", or was skipped without a reason. Non-blocking findings from step 4 do not stop the line: list them after the table, one row each (level `minor` or `pre-existing`, file:line, finding), under the sentence "Not fixed: they do not affect safety or correctness of this change." If code changes after the line, rerun steps 1 and 3, and step 4 only when a review round is left; end the new report with the line again. Then commit if the project's or the user's Git rules allow commits; with no such rules, ask the user first, and stage only the files of the task by name; use `verify:commit-planner` only when the diff holds more than one task.
+A table with one row per step: check, the command, agent or file that ran it (for example `/code-review` or `correctness-review.md`), result. A result is the exit code and the last output line of each command, or the finding count with the file:line of each finding; a row with neither reads "not run". Steps 1 to 4 are never skipped; step 5 checks that do not apply are listed with the reason (for example "not hot: no loop over large inputs"), and a step 5 check that applies but cannot run is listed with the cause (for example "no emulator") for the user to accept. End the report with the line `verify-change: done`, on its own line<!-- plugin-only -->; this plugin's Stop hook `remind_verify_change.py` counts a run only from that line<!-- /plugin-only -->. Never write it when a step failed, reads "not run", or was skipped without a reason. Non-blocking findings from step 4 do not stop the line: list them after the table, one row each (level `minor` or `pre-existing`, file:line, finding), under the sentence "Not fixed: they do not affect safety or correctness of this change." If code changes after the line, verify it as in "After a fix" and end the new report with the line again. Then commit if the project's or the user's Git rules allow commits; with no such rules, ask the user first, and stage only the files of the task by name; use `verify:commit-planner` only when the diff holds more than one task.
+
+## After a fix
+
+A fix made after a full run is verified on the fix alone, not the whole change again.
+
+- Before the first fix edit, record the verified state: `git stash create` prints a hash `V` and changes nothing (empty output: use `HEAD`). Copy the untracked new files of the change into the scratchpad in Claude Code (a temporary folder elsewhere), since `V` does not hold them.
+- Make all the fixes first, then verify once; never verify after each fix.
+- The fix delta is `git diff V` plus `git diff --no-index <copy> <file>` for each copied new file. Read only its hunks; do not reread whole files or the full diff.
+- Step 0: keep the classes of the full run; add one only when the delta touches a new file, a hot path or a boundary.
+- Step 1: run in full, quiet, and report only the summary lines; the checks cost machine time, not reading.
+- Step 2: skip, unless the fix adds a function or a file.
+- Step 3: run the tests of the fixed code; add a test only when the fix changes behaviour no test covers.
+- Step 4: `/code-review` on the fix delta only, given as a file in the scratchpad in Claude Code (a temporary folder elsewhere); it counts as a review round, so it runs only while one is left (see step 4).
+- Step 5: only the checks whose class the delta touches.
+- Report: rows for the steps rerun, and one row "steps not rerun: unchanged since the run before".
 
 Cost: steps 1 to 4 always run, step 2 possibly without agents; step 5 runs only what applies.<!-- plugin-only --> Output, model and review-level rules that keep tokens down are in `~/.claude/guides/agents.md`, "Cost and context", when the starter from this repository is installed.<!-- /plugin-only -->
