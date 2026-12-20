@@ -23,7 +23,7 @@ install_file() {
 cd "$src"
 while IFS= read -r rel; do
   install_file "${rel#./}"
-done < <(find CLAUDE.md rules guides/agents.md -type f)
+done < <(find CLAUDE.md rules guides -type f)
 
 if [ -e "$dst/settings.json" ] && ! cmp -s settings.json "$dst/settings.json"; then
   # A settings.json.new left from an earlier run may hold the user's merge work.

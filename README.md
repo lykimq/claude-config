@@ -68,6 +68,7 @@ Once a week, on Sunday at 19:00, an optional timer runs an unattended session th
 ~/.claude/CLAUDE.md          global rules, under 50 lines, every session
 ~/.claude/rules/*.md         code, python, rust, ocaml, kotlin, docs: load only when a matching file opens
 ~/.claude/guides/agents.md   which agent to use when: read before delegating or handing over docs
+~/.claude/guides/stopping.md when a step is done and which findings to fix: read before the first review
 plugin agents and skills     one-line description up front; the body loads only when called
 <project>/CLAUDE.md          the project's facts, commands and checks
 <project>/.claude/rules/     the project's own path-scoped rules
@@ -169,7 +170,7 @@ git clone https://github.com/lykimq/claude-config ~/claude-config
 cd ~/claude-config && ./install.sh
 ```
 
-`install.sh` copies `CLAUDE.md`, `rules/` (code, the four language rules, docs) and `guides/agents.md` into `~/.claude`, replacing your `~/.claude/CLAUDE.md`. Before it replaces a file that differs, it saves the old one under `~/.claude/backups/claude-config-<time>/`. It never replaces an existing `settings.json`; it writes `settings.json.new` for you to merge. That file allows `git add` and `git commit`, denies history-changing git commands as a second layer behind the hook, and adds notification hooks. `CLAUDE.md` is written in the first person, so edit its "Talking to me" section first.
+`install.sh` copies `CLAUDE.md`, `rules/` (code, the four language rules, docs) and `guides/` (`agents.md`, `stopping.md`) into `~/.claude`, replacing your `~/.claude/CLAUDE.md`. Before it replaces a file that differs, it saves the old one under `~/.claude/backups/claude-config-<time>/`. It never replaces an existing `settings.json`; it writes `settings.json.new` for you to merge. That file allows `git add` and `git commit`, denies history-changing git commands as a second layer behind the hook, and adds notification hooks. `CLAUDE.md` is written in the first person, so edit its "Talking to me" section first.
 
 <details>
 <summary>Upgrading from the copy-only install</summary>
