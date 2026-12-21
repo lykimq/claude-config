@@ -126,6 +126,7 @@ After the writer's own pass, a reviewer and a verifier that cannot edit check th
 | `interview-me` | `/interview-me:interview-me` |
 | `config-audit` | `/config-audit:config-audit` and the optional weekly timer ([README](plugins/config-audit/README.md)) |
 | `android-ui` | `/android-ui:android-ui`: one script that taps by text, types, swipes, lists the screen, takes screenshots and reads the crash log on an emulator or device, so no session writes its own adb helper |
+| `qa` | `/qa:explore`: an explorer agent that tests a finished feature as a human tester would and records bugs, probes and bug classes in the project's `.claude/qa/` ([README](plugins/qa/README.md)) |
 
 ## Adding your own languages and areas
 

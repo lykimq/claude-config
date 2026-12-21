@@ -96,6 +96,13 @@ def test_ignores_callers_that_may_write(agent_type: str | None) -> None:
     assert verdict(run_hook("echo x > notes.txt", agent_type)) == "pass"
 
 
+# The qa explorer reruns probes and diffs them with its baseline, but may not write by shell.
+def test_qa_explorer_reads_only() -> None:
+    probe = "diff <(python3 -I .claude/qa/probes/p.py) .claude/qa/probes/p.expected"
+    assert verdict(run_hook(probe, "qa:explorer")) == "pass"
+    assert verdict(run_hook("echo x >> .claude/qa/bugs.md", "qa:explorer")) == "deny"
+
+
 def test_perf_auditor_may_fill_build_folders_only() -> None:
     perf = "auditors:perf-auditor"
     assert verdict(run_hook("cargo bench > target/bench.txt", perf)) == "pass"

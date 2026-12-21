@@ -1,10 +1,11 @@
 # Agents
 
-The main session writes code and docs. Agents research, check and review, and report back without editing; the one exception is `docs:doc-writer`, which edits docs only. They receive the CLAUDE.md files and the rules files but not my memory. Agent and skill names carry the plugin they come from (`docs:verifier`, `/verify:verify-change`).
+The main session writes code and docs. Agents research, check and review, and report back without editing; the exceptions are `docs:doc-writer`, which edits docs only, and `qa:explorer`, which writes only the project's `.claude/qa/` (a hook enforces it). They receive the CLAUDE.md files and the rules files but not my memory. Agent and skill names carry the plugin they come from (`docs:verifier`, `/verify:verify-change`).
 
 - `docs:doc-writer` (Opus, medium): when asked to write or rewrite a technical or results doc. Opus because wrong or dropped conditions on numbers were the most common doc mistakes in past results docs. The main session then runs `docs:doc-reviewer` on its output and fixes what it finds, and last runs `docs:verifier` if the doc states results or numbers, scoped to the changed sections, so it checks the final text.
 - `research:researcher` (Opus, medium): before designing an experiment, comparing with the literature, or checking a citation.
 - `docs:verifier` (Opus, high): last step on any doc with results, after `docs:doc-reviewer`, before hand-off.
+- `qa:explorer` (Sonnet, medium): through `/qa:explore` when a feature is finished or a visible change touches one; tests it as a user would and records bugs in `.claude/qa/`.
 - `docs:doc-reviewer` (Sonnet, medium): before docs are handed over; writing rules, translation parity, cold-read questions.
 - `research:statistician` (Opus, high): before a long run, and when a conclusion rests on a fit, threshold or comparison.
 - `verify:commit-planner` (Sonnet, medium): last step when the diff holds more than one task, after `/verify:verify-change`. It reads the uncommitted changes and returns 3 to 8 commit groups, each with its files and a one-line message, plus paste-ready `git add` / `git commit` lines. It never stages or commits; the main session commits under the Git rules in `CLAUDE.md`. Include its list in the hand-off next to the changed files.

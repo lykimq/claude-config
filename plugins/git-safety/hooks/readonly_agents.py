@@ -15,11 +15,11 @@ sys.path.insert(
 from git_safety import decision
 
 # Plugin agents with a Bash tool that must not write, by `agent_type` without its `plugin:` prefix.
-# `doc-writer` is left out because it edits docs; `codebase-guide` and `researcher` have no Bash.
+# `doc-writer` edits docs; `codebase-guide` and `researcher` have no Bash; qa `explorer` edits only through Edit.
 READ_ONLY_AGENTS = {
     "code-auditor", "design-auditor", "docs-auditor", "invariant-finder", "perf-auditor",
     "security-auditor", "test-auditor", "doc-reviewer", "verifier", "statistician",
-    "commit-planner",
+    "commit-planner", "explorer",
 }  # fmt: skip
 # Build and cache folders a profiler or test run fills; the perf-auditor prompt allows them.
 BUILD_DIRS = {"target", ".pytest_cache", "build"}

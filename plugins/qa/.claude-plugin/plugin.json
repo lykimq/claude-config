@@ -1,0 +1,8 @@
+{
+  "name": "qa",
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE",
+  "description": "/qa:explore tests a finished feature as a human tester would: reruns saved probes, sweeps the data behind each screen, walks the UI, and records bugs in the project's .claude/qa/bugs.md. Its explorer agent writes only under .claude/qa/, which a hook enforces.",
+  "author": { "name": "lykimq" },
+  "keywords": ["testing", "exploratory", "qa", "bugs", "android"]
+}
