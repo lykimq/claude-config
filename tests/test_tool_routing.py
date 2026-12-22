@@ -234,64 +234,32 @@ def test_gradlew_beside_makefile_without_gradle_target_passes(tmp_path: Path) ->
     assert verdict(run_hook("./gradlew test", str(tmp_path))) == "pass"
 
 
-ADB_DENIED = [
-    "adb shell input text hello",
-    "adb shell input keyevent 4",
-    "adb shell input keyboard text hi",
-    "adb -s emulator-5554 shell input swipe 500 1500 500 500",
-    "adb -e shell 'input keyevent ENTER'",
-    "adb shell uiautomator dump /sdcard/ui.xml",
-    "adb exec-out screencap -p > /tmp/s.png",
-    "adb shell screencap -p /sdcard/s.png",
-    "adb shell am start -n org.x/.MainActivity",
-    "adb shell am force-stop org.x",
-    "adb logcat -d -b crash",
-    "adb logcat --buffer=crash -d",
-    "ANDROID_SERIAL=emulator-5554 adb shell input text x",
-]
-
-ADB_PASSED = [
-    "adb devices",
-    "adb shell getprop sys.boot_completed",
-    "adb emu avd name",
-    "adb install -r app.apk",
-    "adb shell settings put system font_scale 1.3",
-    "adb shell dumpsys window",
-    "adb logcat -b crash -c",
-    "adb logcat -d | tail",
-    "adb wait-for-device",
-    "python3 -I ui.py start:org.x tap:Search shot:/tmp/s.png",
-]
-
-
-@pytest.mark.parametrize("command", ADB_DENIED)
-def test_adb_steps_of_android_ui_are_denied(command: str) -> None:
-    out = run_hook(command)
-    assert verdict(out) == "deny", out
-    assert "android-ui" in out
-
-
-@pytest.mark.parametrize("command", ADB_PASSED)
-def test_other_adb_calls_pass(command: str) -> None:
-    assert verdict(run_hook(command)) == "pass"
-
-
 @pytest.mark.parametrize(
-    "command", ["adb shell input tap 540 1200", "adb shell 'input tap 1 2'"]
+    "command",
+    [
+        "adb devices",
+        "adb shell input text hello",
+        "adb shell input swipe 500 1500 500 500",
+        "adb shell input tap 540 1200",
+        "adb shell screencap -p /sdcard/s.png",
+        "adb shell am start -n org.x/.MainActivity",
+        "adb logcat -d -b crash",
+        "adb install -r app.apk",
+    ],
 )
-def test_adb_tap_by_coordinates_asks(command: str) -> None:
-    assert verdict(run_hook(command)) == "ask"
+def test_adb_calls_pass(command: str) -> None:
+    assert verdict(run_hook(command)) == "pass"
 
 
 @pytest.mark.parametrize(
     "command",
     [
-        "sed -i s/a/b/ x.py; adb shell input text x",
-        'bash -c "echo \'x"; adb shell input text x',  # the nested script does not parse
+        "sed -i s/a/b/ x.py; cd app && ./gradlew tasks",
+        'bash -c "echo \'x"; cd app && ./gradlew tasks',  # the nested script does not parse
     ],
 )
-def test_deny_wins_over_ask(command: str) -> None:
-    assert verdict(run_hook(command)) == "deny"
+def test_deny_wins_over_ask(android: Path, command: str) -> None:
+    assert verdict(run_hook(command, str(android))) == "deny"
 
 
 def test_unparsable_command_asks() -> None:

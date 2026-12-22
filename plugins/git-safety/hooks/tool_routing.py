@@ -1,12 +1,11 @@
-"""PreToolUse hook on Bash: ask before risky in-place edits by script, deny gradlew beside
-`make gradle` and adb steps the android-ui skill makes. Guards against habit, not attack."""
+"""PreToolUse hook on Bash: ask before risky in-place edits by script and deny gradlew beside
+`make gradle`. Guards against habit, not attack."""
 
 import itertools
 import json
 import os
 import posixpath
 import re
-import shlex
 import subprocess
 import sys
 from typing import NamedTuple
@@ -46,20 +45,6 @@ SED_LONG_VALUES = ("--expression", "--file", "--line-length")
 PERL_NUMBER = re.compile(r"(?<=0)(x[0-9a-fA-F]+|[0-7]+)|(?<=l)[0-7]+")
 AWK_VALUE_OPTIONS = {"-i", "--include", "-f", "--file", "-e", "--source", "-v", "-F"}
 GRADLE_TARGET = re.compile(r"^gradle:", re.MULTILINE)
-# adb options before the subcommand that take a value.
-ADB_VALUE_OPTIONS = {"-s", "-t", "-H", "-P", "-L"}
-# `adb shell input <action>`: the android-ui step that does it, or None to ask.
-INPUT_STEPS = {
-    "text": "type:TEXT",
-    "keyevent": "key:KEY",
-    "press": "key:KEY",
-    "swipe": "swipe:up (or down, left, right)",
-    "tap": None,
-}
-INPUT_SOURCES = {
-    "keyboard", "mouse", "joystick", "touchnavigation", "touchpad", "trackball",
-    "stylus", "dpad", "gesture", "touchscreen", "gamepad", "rotaryencoder",
-}  # fmt: skip
 # An in-place edit of more files than this in one command asks (a bulk edit).
 MAX_EDITED_FILES = 5
 EDIT_REASON = (
@@ -278,66 +263,6 @@ def check_gradlew(path: str, cwd: str) -> Verdict | None:
     return None
 
 
-def adb_step(step: str) -> Verdict:
-    return deny(
-        "a hand-made adb call does what the android-ui skill does. Run "
-        + '`python3 -I "${CLAUDE_SKILL_DIR}/ui.py" ...` (skill android-ui:android-ui) '
-        + f"with the step {step}."
-    )
-
-
-def check_adb_shell(words: list[str]) -> Verdict | None:
-    while words and words[0].startswith("-"):
-        words = words[1:]
-    if len(words) == 1:  # `adb shell 'input tap 1 2'`
-        try:
-            words = shlex.split(words[0])
-        except ValueError as err:
-            return ask(f"tool-routing could not read the adb shell command: {err}")
-    if not words:
-        return None
-    program, rest = basename(words[0]), words[1:]
-    if rest[:1] and rest[0] in INPUT_SOURCES:  # `input keyboard text x`
-        rest = rest[1:]
-    if program == "input" and rest:
-        action = rest[0]
-        if action not in INPUT_STEPS:
-            return None
-        step = INPUT_STEPS[action]
-        if step is None:
-            return ask(
-                "adb input tap by coordinates: tap by label with the android-ui step "
-                + "tap:LABEL; coordinates only for a node with no text or content-desc "
-                + "(android-ui SKILL.md, rule 2)."
-            )
-        return adb_step(step)
-    if program == "uiautomator" and rest[:1] == ["dump"]:
-        return adb_step("texts")
-    if program == "screencap":
-        return adb_step("shot:PATH")
-    if program == "am" and rest[:1] in (["start"], ["start-activity"]):
-        return adb_step("start:PKG")
-    if program == "am" and rest[:1] == ["force-stop"]:
-        return adb_step("stop:PKG")
-    return None
-
-
-def check_adb(args: list[str]) -> Verdict | None:
-    k = 0
-    while k < len(args) and args[k].startswith("-"):
-        k += 2 if args[k] in ADB_VALUE_OPTIONS else 1
-    if k >= len(args):
-        return None
-    sub, rest = args[k], args[k + 1 :]
-    if sub in ("shell", "exec-out"):
-        return check_adb_shell(rest)
-    if sub == "logcat" and "-c" not in rest:
-        joined = " ".join(rest)
-        if re.search(r"(-b\s*|--buffer[= ])crash\b", joined):
-            return adb_step("crash")
-    return None
-
-
 def shell_script_file(args: list[str]) -> str:
     """The script file a shell runs (`sh -x gradlew`), or "" for `-c` and stdin."""
     options = list(itertools.takewhile(lambda w: w.startswith(("-", "+")), args))
@@ -349,7 +274,7 @@ def shell_script_file(args: list[str]) -> str:
 def check_words(
     words: list[str], heredocs: tuple[str, ...], cwd: str
 ) -> Verdict | Edit | None:
-    """A verdict on gradlew or adb, or the in-place edit the command makes."""
+    """A verdict on gradlew, or the in-place edit the command makes."""
     k = launched_index(words)  # past launchers, `uv run` included
     if k >= len(words):
         return None
@@ -367,8 +292,6 @@ def check_words(
         return check_awk(args, cwd)
     if PYTHON.fullmatch(name):
         return check_python(args, heredocs, cwd)
-    if name == "adb":
-        return check_adb(args)
     return None
 
 

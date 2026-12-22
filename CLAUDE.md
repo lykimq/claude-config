@@ -22,7 +22,7 @@ These apply in every repository. A project's own CLAUDE.md adds rules for that p
 
 ## Editing files
 
-- Make changes with the Edit and Write tools, not sed or rewrite scripts, so they show as diffs in VS Code. The `tool_routing` hook lets an in-place edit (`sed -i`, a Python write) through only when git can restore every file (tracked, no uncommitted change, at most 5 files) and asks otherwise; if I approve one, point me to `git diff`. `gradlew` and the `adb` steps of `android-ui` are denied: use `make gradle` and the skill.
+- Make changes with the Edit and Write tools, not sed or rewrite scripts, so they show as diffs in VS Code. The `tool_routing` hook lets an in-place edit (`sed -i`, a Python write) through only when git can restore every file (tracked, no uncommitted change, at most 5 files) and asks otherwise; if I approve one, point me to `git diff`. `gradlew` is denied: use `make gradle`.
 - Never restore text, files or tests I removed. Check recent history before adding something back.
 
 ## Core code rules

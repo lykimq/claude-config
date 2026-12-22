@@ -1,8 +1,8 @@
 {
   "name": "git-safety",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "license": "SEE LICENSE IN LICENSE",
-  "description": "A Bash and Monitor hook that denies git and gh calls that delete work, rewrite or publish history, or change who commits (push, reset, clean, checkout, branch -D, stash drop, identity overrides, gh pr merge), asks about unknown ones, wherever they appear in a command. Also asks before in-place edits by sed, perl, awk or inline python on uncommitted, untracked, many or unknown files, and denies gradlew where make gradle exists and adb steps of the android-ui skill.",
+  "description": "A Bash and Monitor hook that denies git and gh calls that delete work, rewrite or publish history, or change who commits (push, reset, clean, checkout, branch -D, stash drop, identity overrides, gh pr merge), asks about unknown ones, wherever they appear in a command. Also asks before in-place edits by sed, perl, awk or inline python on uncommitted, untracked, many or unknown files, and denies gradlew where make gradle exists.",
   "author": { "name": "lykimq" },
   "keywords": ["git", "safety", "hooks"]
 }

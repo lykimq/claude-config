@@ -134,7 +134,7 @@ The agents in the `auditors`, `docs` (except `doc-writer`), `research` and `veri
 
 ## Tool routing
 
-A third hook, `hooks/tool_routing.py`, runs before each Bash and Monitor command of every session and acts on three habits that a rule in `CLAUDE.md` did not stop, each with the tool to use instead: it asks before a risky in-place edit by script, and denies `gradlew` beside `make gradle` and adb steps of the `android-ui` skill (one adb form asks). It reads commands with the same parser as the git hook, so it also finds them after `&&`, `;`, launchers such as `env`, `timeout` and `xargs`, inside `bash -c` scripts (to 3 levels), heredocs and `find -exec`. It cannot be turned off apart from the plugin; to drop it, delete its entry from `hooks/hooks.json` in your fork. The adb denies point at the skill of the `android-ui` plugin, so install that plugin too.
+A third hook, `hooks/tool_routing.py`, runs before each Bash and Monitor command of every session and acts on two habits that a rule in `CLAUDE.md` did not stop, each with the tool to use instead: it asks before a risky in-place edit by script, and denies `gradlew` beside `make gradle`. It reads commands with the same parser as the git hook, so it also finds them after `&&`, `;`, launchers such as `env`, `timeout` and `xargs`, inside `bash -c` scripts (to 3 levels), heredocs and `find -exec`. It cannot be turned off apart from the plugin; to drop it, delete its entry from `hooks/hooks.json` in your fork.
 
 Edits in place pass when git can undo them, and ask otherwise; the question names the reason and suggests the Edit or Write tool, so the change shows as a diff. An edit asks when any of these holds:
 
@@ -156,9 +156,7 @@ The hook recognises these edits:
 
 `gradlew` run directly (`./gradlew`, `app/gradlew`, `bash gradlew`, after `cd app &&`), denied when the `Makefile` next to it has a `gradle:` target: run `make gradle ARGS="<tasks>"` there, which sets `JAVA_HOME` and `ANDROID_HOME`.
 
-adb calls that do a step of the `android-ui` skill, denied with the step to use: `adb shell input text`, `keyevent`, `press` and `swipe`, with or without an input source (`input keyboard text`); `adb shell uiautomator dump`; `screencap` through `shell` or `exec-out`; `adb shell am start`, `start-activity` and `force-stop`; `adb logcat -b crash` without `-c`. `adb shell input tap X Y` asks, since the skill allows a tap by coordinates for a node with no label. Other adb calls pass, such as `adb devices`, `getprop`, `emu`, `install`, `settings`, `dumpsys` and `logcat -c`.
-
-A command the hook fails to parse asks. A command name held in a variable (`$ADB shell input`) is not seen.
+A command the hook fails to parse asks. A command name held in a variable (`$SED -i`) is not seen.
 
 ## Tests
 
