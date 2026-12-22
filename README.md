@@ -180,6 +180,17 @@ Earlier versions of `install.sh` copied the agents, skills, hooks, scripts, the 
 
 </details>
 
+### Running plugins from ~/.claude/marketplace
+
+If you change the plugins as you use them, as I do on one machine, you can run them from a local folder and keep this repo as the shared copy:
+
+1. Copy `.claude-plugin/` and `plugins/` from the clone into `~/.claude/marketplace/`.
+2. In `~/.claude/settings.json`, set `extraKnownMarketplaces.checked-work.source` to `{"source": "directory", "path": "<home>/.claude/marketplace"}`, where `checked-work` is the marketplace name used in [Install](#install). Reload Claude Code.
+3. Change plugins in `~/.claude/marketplace`. To share a change, run from the repo root `rsync -a --exclude __pycache__ ~/.claude/marketplace/plugins/ plugins/`, plus `.claude-plugin/marketplace.json` when a plugin is added or removed. Without `--delete`, a file removed from the live copy stays here until deleted by hand.
+4. Run the repo's tests, read `git diff`, keep only what is general, and commit.
+
+Do not run `install.sh` on such a machine: it replaces the personal `~/.claude/CLAUDE.md`. On another machine, follow [Install](#install), then [Starter](#starter).
+
 ## Skill ZIPs
 
 `scripts/build_zips.py` packs some skills from `plugins/` into ZIPs of plain skills (a folder with a `SKILL.md`), one ZIP per package. A plugin agent becomes a text brief in the `references/agents/` of the skill that uses it; to use one, ask Claude to start a subagent with the brief's text plus the task. Nothing in a ZIP runs by itself: you type a skill's command, without a plugin prefix (`/verify-change`, not `/verify:verify-change`). Only `doc-style`, `verify-change` and `android-ui` also load when your request matches their description.
