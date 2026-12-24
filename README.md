@@ -16,7 +16,7 @@ Some shared collections give each agent a persona ("you are a senior engineer") 
 - Writing has its own checks. Docs follow one style skill with a checklist of signs of AI-written prose, and every number is traced to its source before a doc is handed over ([Research and docs](#research-and-docs)).
 - One copy of each instruction. A rule says each instruction has one home, and `/config-audit:config-audit` finds duplicates, contradictions and broken references across `CLAUDE.md`, rules, agents, skills and memory.
 - More than one vendor. Plans and bugs can get a second reading from Codex CLI or Antigravity, and security-relevant diffs from Codex CLI, because a second model sees mistakes that Claude's reading shares with its earlier reasoning.
-- Each piece came from a failure I met. There are ten small plugins, and you can install them one at a time.
+- Each piece came from a failure I met. There are eleven small plugins, and you can install them one at a time.
 
 ## A session, from my side
 
@@ -246,7 +246,7 @@ The checks a code change gets before you accept it.
 
 `/simplify`, `/code-review` and `/security-review` are Claude Code commands, not part of the package. In an agent without them, the skill runs the `code-auditor` brief, its own `correctness-review.md` and the `security-auditor` brief instead. Its readability step uses the project's own rules, or else `code-rules.md` in the skill folder (the same rules as `rules/code.md` in this repository). Where a skill or brief names a Claude Code term, the same line says what to use in another agent: for CLAUDE.md, AGENTS.md or a similar instruction file; for the scratchpad, a temporary folder outside the repository; for the Edit tool, editing the lines back by hand, never `git checkout`, `reset` or `revert`; for Plan mode, a plan you approve before editing. The brief note maps the tool names Read, Grep, Glob and Bash to what they do. You start the rest by hand:
 
-- `/harden`: property tests from past bug fixes, invariant checks and mutation testing. It lists the tests it would add or delete and waits for your OK.
+- `/harden`: property tests from past bug fixes, invariant checks and mutation testing. It lists the tests it would add or delete before it edits, and asks first when it needs a new test dependency.
 - `/speedup`: faster code, kept only if the output matches the old code and a benchmark shows the gain.
 - `/shrink`: shows the list of dead code and unused dependencies once, then deletes what you pick, one checked commit at a time.
 - `commit-planner` brief: splits a diff that holds several tasks into commits. It never commits.

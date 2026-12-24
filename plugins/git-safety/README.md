@@ -122,7 +122,7 @@ Those are left to the rules in the starter `CLAUDE.md` (see [Starter](../../READ
 
 ## Read-only agents
 
-The agents in the `auditors`, `docs` (except `doc-writer`), `research` and `verify` plugins have no Edit or Write tool. All keep Bash to run checks except `codebase-guide` and `researcher`, which have none. A second hook, `hooks/readonly_agents.py`, runs before each Bash command. It reads the `agent_type` field of the hook input and, when the call comes from one of those agents, denies:
+The agents in the `auditors`, `docs` (except `doc-writer`), `research` and `verify` plugins have no Edit or Write tool. All keep Bash to run checks except `codebase-guide` and `researcher`, which have none. A second hook, `hooks/readonly_agents.py`, runs before each Bash command. It reads the `agent_type` field of the hook input and, when the call comes from one of those agents or from the `explorer` agent of the `qa` plugin (which writes only through Edit and Write, under `.claude/qa/`), denies:
 
 - a redirect to a file (`>`, `>>`, `>|`), except to `/dev/null`, `/dev/stderr`, `/dev/stdout`, `/dev/tty` and `2>&1` and similar;
 - `tee`, `rm`, `rmdir`, `mv`, `cp`, `touch`, `mkdir`, `truncate`, `chmod`, `chown`, `ln`, `install`, `shred`, `unlink`, `rsync`, `patch`, `dd of=`, `sed -i`, `perl -i`, `find -delete` and `find -fprint`;

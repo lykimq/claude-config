@@ -28,6 +28,6 @@ It returns a summary of at most 15 lines; the details stay in the project's file
 
 ## Limits
 
-- The agent may write only under `.claude/qa/`; the PreToolUse hook `qa_write_scope.py` denies its Edit and Write calls elsewhere. Its shell commands are limited by its prompt only.
+- The agent may write only under `.claude/qa/`; the PreToolUse hook `qa_write_scope.py` denies its Edit and Write calls elsewhere. With the git-safety plugin installed, its `readonly_agents.py` hook also denies shell writes from the agent; without it, the agent's shell commands are limited by its prompt only.
 - It never fixes a bug. The main session reports each new row and fixes it only when the user asks.
-- The UI tier needs the android-ui plugin and an attached device; without one the agent stops after the sweep.
+- The UI tier is built for Android: it needs the android-ui plugin and an attached device, and without one the agent stops after the sweep. For a web app or a CLI, the agent's prompt only names the driver (a browser tool, the command).
