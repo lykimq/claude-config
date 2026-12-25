@@ -63,7 +63,7 @@ Errors:
 - Validate at the system boundary (user input, files, external APIs). Don't add checks for cases that can't happen, and no code for hypothetical future needs.
 
 Comments and docs:
-- A comment says why: the rule or what it avoids. One short line in plain, human wording, two at most. Never a multi-line explanatory block that reads as AI-written (no worked examples, no "which may itself hold ..."). Don't restate what the code says; rename or extract so the code says it. The same limit holds for module and class docstrings.<!-- plugin-only --> The comment-limit plugin's PostToolUse hook blocks a Python or Kotlin docstring or comment block over two lines.<!-- /plugin-only -->
+- A comment says why: the rule or what it avoids. One short line in plain, human wording, two at most. Never a multi-line explanatory block that reads as AI-written (no worked examples, no "which may itself hold ..."). Don't restate what the code says; rename or extract so the code says it. The same limit holds for module and class docstrings.<!-- plugin-only --> The comment-limit plugin's PostToolUse hook blocks a longer docstring or comment block in Python, Kotlin, Rust, OCaml, TypeScript, JavaScript, Astro, shell and C (a header comment on line 1 and the Rust sections `# Errors`, `# Panics`, `# Safety` and `# Examples` do not count).<!-- /plugin-only -->
 - When code is outdated or wrong, change the code and its comment together. A comment never says "would be" or "possibly"; if it needs that, extract a named function instead.
 - No narration of the work: no "Now we", "Let's", "First I", "Fixed bug", "Updated to", no thinking out loud, no dates or history, no references to report sections.
 - No TODO without the reason and the condition for doing it.

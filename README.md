@@ -36,7 +36,7 @@ Table 1 lists them. Each is small and installs on its own, except that `verify` 
 | `delegate` | `/delegate:delegate` (hands checkable edits and second-opinion reviews to `agy` (Antigravity), `codex` (Codex CLI) or `vibe` (Mistral Vibe) in a scratch copy of the repository) | Before a shell command: asks before each such run, unless `~/.claude/delegation-consent` exists |
 | `docs` | skill `doc-style` (one format and voice for Markdown docs, rules for results docs, a checklist of signs of AI-written prose); agents `doc-writer` (edits docs only), `doc-reviewer` (reads a doc cold) and `verifier` (traces every number and claim to its source) | none |
 | `research` | agents `researcher` (quotes the sentence and page behind each point), `statistician` (reviews the design and the conclusions of an experiment) and `codebase-guide` (explains an unfamiliar repository) | After an edit: flags paper citations in the comments of Python, TypeScript, Rust, OCaml and shell files |
-| `comment-limit` | none | After an edit: blocks comment blocks and docstrings over two lines in Python and Kotlin |
+| `comment-limit` | none | After an edit: blocks comment blocks and docstrings over two lines in Python, Kotlin, Rust, OCaml, TypeScript, JavaScript, Astro, shell (`.sh`) and C, except a header comment that starts on line 1 |
 | `interview-me` | `/interview-me:interview-me` (questions you about a rough idea until you can commit to it) | none |
 | `config-audit` | `/config-audit:config-audit` (checks `CLAUDE.md` files, rules, guides, agents, skills, memory and settings for size, duplicates, contradictions and broken references) ([README](plugins/config-audit/README.md)) | none; an optional weekly systemd timer runs the audit unattended |
 | `android-ui` | `/android-ui:android-ui` (one script that taps by text, types, swipes, lists the screen, takes screenshots and reads the crash log through `adb`) | none |
@@ -157,7 +157,7 @@ Rules exist for Python, Rust, OCaml and Kotlin. For another language, for exampl
 1. Write `rules/go.md` after `rules/python.md`: a `paths:` header (`"**/*.go"`, `"**/go.mod"`), then the format, lint, type and test commands, the project layout and the idioms you want.
 2. Add `"**/*.go"` to the `paths:` of `rules/code.md`, so the general code rules load too.
 3. Check the tools table in `plugins/auditors/skills/verify-tools/SKILL.md`. It covers Python, Rust, OCaml, Kotlin, TypeScript/JavaScript, Go and Java; a language outside it needs a column, so that `harden`, `speedup`, `shrink` and the auditors name real tools.
-4. For the hooks, add the file suffix to `SPAN_FINDERS` in `plugins/comment-limit/hooks/check_comment_length.py` (with a function that finds the comment blocks) and to `CODE_SUFFIXES` in `plugins/research/hooks/check_paper_citations.py`. The Stop reminder has its own `CODE_SUFFIXES` in `plugins/verify/hooks/remind_verify_change.py`, which holds `.go` already.
+4. For the hooks, add the file suffix to `SYNTAXES` in `plugins/comment-limit/hooks/check_comment_length.py`, with a `Syntax` that gives its string literals and comment markers, and to `CODE_SUFFIXES` in `plugins/research/hooks/check_paper_citations.py`. The Stop reminder has its own `CODE_SUFFIXES` in `plugins/verify/hooks/remind_verify_change.py`, which holds `.go` already.
 
 Other areas (CI, deploy, infrastructure, UI) follow the same split: a rule file scoped by `paths:` for guidance, an agent or a skill for a check on demand, and a hook for what must always hold.
 
@@ -224,7 +224,7 @@ From the repository root, with pytest installed:
 python3 -I -B -m pytest -p no:cacheprovider tests/
 ```
 
-The tests run sample commands through the hooks (`git-safety`, the read-only agents, tool routing, the `delegate` consent, the `qa` write scope) and check the `android-ui` script, the ZIP build, and that each plugin's `LICENSE` matches the root one.
+The tests run sample commands and edits through the hooks (`git-safety`, the read-only agents, tool routing, the `delegate` consent, the `qa` write scope, the comment limit) and check the `android-ui` script, the ZIP build, and that each plugin's `LICENSE` matches the root one.
 
 ## License
 
