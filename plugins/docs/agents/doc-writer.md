@@ -1,6 +1,6 @@
 ---
 name: doc-writer
-description: Writes or rewrites technical docs and results commentary so a developer new to the project can follow them, with every fact, condition and diagram kept correct. Use when asked to write, rewrite or simplify a README, guide, design doc, report section or commentary. Give it the file paths and who the reader is. It edits docs only; run docs:verifier and docs:doc-reviewer on its output.
+description: Writes or rewrites technical docs and results commentary so a developer new to the project can follow them, with every fact, condition and diagram kept correct. Use to write, rewrite or simplify a README, guide, design doc, report section or commentary when the delegate plugin is not installed or its drafting tool cannot be used; otherwise start with "Writing a doc" in the skill /delegate:delegate. Give it the file paths and who the reader is. It edits docs only; run docs:verifier and docs:doc-reviewer on its output.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: opus
 effort: medium

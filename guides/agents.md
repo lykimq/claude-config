@@ -1,8 +1,8 @@
 # Agents
 
-The main session writes code and docs. Agents research, check and review, and report back without editing; the exceptions are `docs:doc-writer`, which edits docs only, and `qa:explorer`, which writes only the project's `.claude/qa/` (a hook enforces it). They receive the CLAUDE.md files and the rules files but not my memory. Agent and skill names carry the plugin they come from (`docs:verifier`, `/verify:verify-change`).
+The main session writes code and small doc edits; longer docs are drafted by Gemini and corrected by ChatGPT before Claude's last check ("Writing a doc" in the skill `/delegate:delegate`). Agents research, check and review, and report back without editing; the exceptions are `docs:doc-writer`, which edits docs only, and `qa:explorer`, which writes only the project's `.claude/qa/` (a hook enforces it). They receive the CLAUDE.md files and the rules files but not my memory. Agent and skill names carry the plugin they come from (`docs:verifier`, `/verify:verify-change`).
 
-- `docs:doc-writer` (Opus, medium): when asked to write or rewrite a technical or results doc. Opus because wrong or dropped conditions on numbers were the most common doc mistakes in past results docs. The main session then runs `docs:doc-reviewer` on its output and fixes what it finds, and last runs `docs:verifier` if the doc states results or numbers, scoped to the changed sections, so it checks the final text.
+- `docs:doc-writer` (Opus, medium): writes a technical or results doc only when `agy` cannot draft it (failed twice, no consent, or data that must not leave the machine). Opus because wrong or dropped conditions on numbers were the most common doc mistakes in past results docs. The main session then runs `docs:doc-reviewer` on its output and fixes what it finds, and last runs `docs:verifier` if the doc states results or numbers, scoped to the changed sections, so it checks the final text.
 - `research:researcher` (Opus, medium): before designing an experiment, comparing with the literature, or checking a citation.
 - `docs:verifier` (Opus, high): last step on any doc with results, after `docs:doc-reviewer`, before hand-off.
 - `qa:explorer` (Sonnet, medium): through `/qa:explore` when a feature is finished or a visible change touches one; tests it as a user would and records bugs in `.claude/qa/`.
@@ -15,7 +15,7 @@ The main session writes code and docs. Agents research, check and review, and re
 - `auditors:invariant-finder` (Opus, high): lists implicit invariants with a property or proof target for each; first step of `/verify:harden invariants`.
 - `/verify:speedup`, `/verify:shrink`, `/verify:harden`: the user starts these; the main session edits, one checked and committed step at a time. Tools per language are in the skill `/auditors:verify-tools`.
 
-Outside AI tools (Antigravity `agy`, Codex CLI, Mistral `vibe`) take long, repetitive, checkable tasks in a scratch worktree (edit) and give second opinions on plans, diffs, bugs and security (review); when, which tier and how is in the skill `/delegate:delegate`.
+Outside AI tools (Antigravity `agy`, Codex CLI, Mistral `vibe`) draft and correct docs, take long, repetitive, checkable tasks in a scratch worktree (edit) and give second opinions on plans, diffs, bugs and security (review); when, which tier and how is in the skill `/delegate:delegate`.
 
 ## Briefing and reviewing
 

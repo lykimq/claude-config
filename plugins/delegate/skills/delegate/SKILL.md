@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: Hands well-specified edits and second-opinion reviews (plan critique, code review, debugging hypotheses, security) to the outside AI CLIs agy, codex or vibe in a scratch copy of the repository, and says how to check and copy back their results. Use before a plan, a debugging session, a security-relevant diff or a long repetitive edit.
+description: Hands doc drafts, well-specified edits and second-opinion reviews (plan critique, code review, debugging hypotheses, security) to the outside AI CLIs agy, codex or vibe in a scratch copy of the repository, and says how to check and copy back their results. Use before writing or rewriting a doc, guide, report or blog post (Gemini outlines and drafts, ChatGPT corrects, Claude checks), and before a plan, a debugging session, a security-relevant diff or a long repetitive edit.
 ---
 
 # Working with outside AI tools
@@ -28,17 +28,27 @@ A run sends HEAD, the uncommitted diff and every untracked file that git does no
 | Optimise | review: `codex heavy` lists hot spots and ideas | measures before and after; keeps only measured gains |
 | Debug | review, after two failed attempts or when the root cause is unclear: `codex heavy` and `agy heavy` in parallel, given symptom, repro, log and files, asked for ranked hypotheses with a test for each | runs the tests that confirm or reject each hypothesis |
 | Security | review, when a diff touches input parsing, files, network, SQL, permissions or secrets: `codex heavy`, besides `/security-review` | verifies every finding in the code before acting |
-| Docs | edit: first drafts by `agy standard` or `vibe` | `docs:doc-reviewer`, then `docs:verifier` for results docs |
+| Docs | edit: `agy standard` outlines and drafts, then `codex standard` corrects and comments (see "Writing a doc") | brief, then the last check of logic, facts and related parts |
 | Lookups in a repo | review: `vibe` or `agy light` | — |
 | Research outside the repo | not handed out: the tools run without network | `research:researcher` agent |
 
 The main session keeps: design choices, data sources and patches, schema and data contracts, the decision on every finding, commits. A finding from an outside tool is a lead, not a fact: open the cited file and line, and reproduce or reject it before acting or reporting it.
 
-Hand out edit work when the brief can name the files, the pattern and the condition for done, a check tells right from wrong, and the work is long enough that brief plus review costs less than doing it (about 100 or more changed lines, or the same change in 5 or more places).
+Hand out edit work when the brief can name the files, the pattern and the condition for done, a check tells right from wrong, and the work is long enough that brief plus review costs less than doing it (about 100 or more changed lines, or the same change in 5 or more places). Docs have their own threshold, below.
+
+## Writing a doc
+
+A new doc, guide, report or blog post, and a rewrite of a section or of more than about 20 lines, goes through three models in this order. The main session makes smaller edits itself, and also writes plans, commit text and Claude's own config (`CLAUDE.md`, rules, guides, skills, agents).
+
+1. Outline and draft: Gemini, `edit agy standard`. The brief names the reader, the purpose, the file to write, the language, the source files for every fact and number, and the project's doc rules, with the text of the `docs:doc-style` skill appended when it is installed. It tells the tool to leave out any fact it cannot find in those files and to list it at the end. For a doc over about 100 lines, first run `review agy standard` for the outline alone, correct it, and put it in the brief of the draft run.
+2. Correction and comments: ChatGPT, `edit codex standard`, once the draft is in the real tree, so the scratch copy holds it. The brief names the draft, the same sources and rules, and asks it to fix wrong facts, gaps, unclear passages and language in the file, and to end with at most 10 comments on what it did not change (file:line, problem, suggestion). It keeps every number, condition, quantifier, link and diagram unless a source contradicts it.
+3. Last check: Claude. Read the whole diff of step 2 and accept or reject each change and comment. Then check the logic (order of the argument, contradictions, conclusions that do not follow), each fact, number, command and path against its source, and the related parts: links, the docs and translated copies that repeat the same facts, and the code the doc describes. Run `docs:doc-reviewer` once, then the project's docs checks, and `docs:verifier` last for a results doc.
+
+Each step runs once; steps 2 and 3 together are the one review round docs get. Read each draft before copying it into the real tree. A doc that does not exist there yet may be copied with `cp` as one regular file; changes to an existing doc go in with Edit. If a tool fails, rerun it once. If it fails again, Claude does that step (`docs:doc-writer` for step 1) and the report names the step that ran without its model. For a doc outside any git repository, make a scratch repository that holds only the doc and its sources, with one commit.
 
 ## When to ask for a review
 
-A review run costs about 35,000 tokens and 1.5 minutes at `codex standard`, about 56,000 tokens and 3 minutes at `codex heavy` (measured on a 4-file text diff, 2026-12-06), charged to the tool's plan. Ask for one only when the work is complex or a design choice needs a third reader: a new algorithm, parser, concurrency, data model or schema, an interface other code depends on, or a plan that commits the project to a design. Skip it for mechanical edits, renames, docs and diffs under about 50 lines of plain logic. Use `standard` by default; run `heavy` only when a `standard` answer left the question open or the user asks. Two tools in parallel only for a plan or a bug that two attempts did not solve.
+A review run costs about 35,000 tokens and 1.5 minutes at `codex standard`, about 56,000 tokens and 3 minutes at `codex heavy` (measured on a 4-file text diff, 2026-12-06), charged to the tool's plan. Ask for one only when the work is complex or a design choice needs a third reader: a new algorithm, parser, concurrency, data model or schema, an interface other code depends on, or a plan that commits the project to a design. Skip it for mechanical edits, renames and diffs under about 50 lines of plain logic; docs follow "Writing a doc" instead. Use `standard` by default; run `heavy` only when a `standard` answer left the question open or the user asks. Two tools in parallel only for a plan or a bug that two attempts did not solve.
 
 ## Models
 

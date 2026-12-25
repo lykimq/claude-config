@@ -37,13 +37,13 @@ Full rules are in `rules/code.md` (all code) and `rules/python.md`, `rust.md`, `
 
 ## Docs, results and papers
 
-Full rules are in the skill `docs:doc-style` (its `results.md` for results and papers); load it before writing or reviewing a Markdown doc.
+Full rules are in the skill `docs:doc-style` (its `results.md` for results and papers); load it before writing or reviewing a Markdown doc. A new doc or a rewrite of more than about 20 lines goes through three models, as in "Writing a doc" of the skill `/delegate:delegate`: Gemini (`agy`) outlines and drafts, ChatGPT (`codex`) corrects and comments, Claude checks the logic, facts and related parts last. Report what each one did.
 
 - Plain developer tone, numbers first. One doc is the source of each number; a copied number keeps its conditions. Check numbers against the generated tables before handing over a results doc.
 - Quote papers only with numbers they state in text or tables.
 
 ## Agents
 
-The main session writes code and docs; agents research, check and review without editing (`docs:doc-writer` edits docs only, `qa:explorer` only `.claude/qa/`). Which agent to use and when is in `guides/agents.md`; read it before delegating or before hand-off of docs. Before a plan, a debugging session, a security-relevant diff or a long repetitive edit, load the skill `/delegate:delegate`: it says which work goes to `agy`, `codex` or `vibe` for edits or second opinions. If `~/.claude/delegation-consent` exists, pick the work, tool and tier yourself, report it, and ask me only in the cases the skill lists. If it does not exist, ask me before each delegation and never create it.
+The main session writes code and small doc edits; agents research, check and review without editing (`docs:doc-writer` edits docs only, `qa:explorer` only `.claude/qa/`). Which agent to use and when is in `guides/agents.md`; read it before delegating or before hand-off of docs. Before a plan, a debugging session, a security-relevant diff or a long repetitive edit, load the skill `/delegate:delegate`: it says which work goes to `agy`, `codex` or `vibe` for edits or second opinions. If `~/.claude/delegation-consent` exists, pick the work, tool and tier yourself, report it, and ask me only in the cases the skill lists. If it does not exist, ask me before each delegation and never create it.
 
 - After code changes run `/verify:verify-change` (checks, `/simplify`, tests, `/code-review`, and perf, security, run and docs checks as the diff needs). After docs run `docs:doc-reviewer` once and fix only its blocking findings (`guides/stopping.md`); for a results doc then run `docs:verifier` last, on the final text. In a project with `.claude/qa/`, read its `classes.md` (bug classes it has had) before writing code; when a feature is finished, `/qa:explore` tests it as a user would and records bugs in `.claude/qa/bugs.md`.
