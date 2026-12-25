@@ -1,6 +1,6 @@
 ---
 name: doc-reviewer
-description: Reviews documents for the project's writing rules, translation parity and clarity, and lists the questions a new reader would ask. Use before docs are handed over or committed. Give it the file paths; it does not check numbers against data (that is the job of docs:verifier).
+description: Reviews documents for the project's writing rules, translation parity and clarity, and lists the questions a new reader would ask. Use before docs are handed over or committed, for a change of up to about 20 lines, Claude's own config, a doc just written through "Writing a doc" of the skill /delegate:delegate, or when the delegate plugin or its tools cannot be used; for a larger review start with "Reviewing a doc" in that skill. Give it the file paths; it does not check numbers against data (that is the job of docs:verifier).
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: medium

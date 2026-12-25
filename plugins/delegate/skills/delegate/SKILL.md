@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: Hands doc drafts, well-specified edits and second-opinion reviews (plan critique, code review, debugging hypotheses, security) to the outside AI CLIs agy, codex or vibe in a scratch copy of the repository, and says how to check and copy back their results. Use before writing or rewriting a doc, guide, report or blog post (Gemini outlines and drafts, ChatGPT corrects, Claude checks), and before a plan, a debugging session, a security-relevant diff or a long repetitive edit.
+description: Hands doc drafts, well-specified edits and second-opinion reviews (plan critique, code review, debugging hypotheses, security) to the outside AI CLIs agy, codex or vibe in a scratch copy of the repository, and says how to check and copy back their results. Use before writing or rewriting a doc, guide, report or blog post (Gemini outlines and drafts, ChatGPT corrects, Claude checks), before reviewing a doc (Gemini reviews, ChatGPT confirms or rejects, Claude decides), and before a plan, a debugging session, a security-relevant diff or a long repetitive edit.
 ---
 
 # Working with outside AI tools
@@ -28,7 +28,8 @@ A run sends HEAD, the uncommitted diff and every untracked file that git does no
 | Optimise | review: `codex heavy` lists hot spots and ideas | measures before and after; keeps only measured gains |
 | Debug | review, after two failed attempts or when the root cause is unclear: `codex heavy` and `agy heavy` in parallel, given symptom, repro, log and files, asked for ranked hypotheses with a test for each | runs the tests that confirm or reject each hypothesis |
 | Security | review, when a diff touches input parsing, files, network, SQL, permissions or secrets: `codex heavy`, besides `/security-review` | verifies every finding in the code before acting |
-| Docs | edit: `agy standard` outlines and drafts, then `codex standard` corrects and comments (see "Writing a doc") | brief, then the last check of logic, facts and related parts |
+| Docs, writing | edit: `agy standard` outlines and drafts, then `codex standard` corrects and comments (see "Writing a doc") | brief, then the last check of logic, facts and related parts |
+| Docs, review | review: `agy standard` reviews, then `codex standard` confirms or rejects each finding and adds missed ones (see "Reviewing a doc") | brief, then decides each finding and checks logic and related parts |
 | Lookups in a repo | review: `vibe` or `agy light` | — |
 | Research outside the repo | not handed out: the tools run without network | `research:researcher` agent |
 
@@ -46,9 +47,19 @@ A new doc, guide, report or blog post, and a rewrite of a section or of more tha
 
 Each step runs once; steps 2 and 3 together are the one review round docs get. Read each draft before copying it into the real tree. A doc that does not exist there yet may be copied with `cp` as one regular file; changes to an existing doc go in with Edit. If a tool fails, rerun it once. If it fails again, Claude does that step (`docs:doc-writer` for step 1) and the report names the step that ran without its model. For a doc outside any git repository, make a scratch repository that holds only the doc and its sources, with one commit.
 
+## Reviewing a doc
+
+A review of a whole doc, or of more than about 20 changed lines of one, also goes through three models. Smaller changes, docs just written through "Writing a doc", and Claude's own config get the agent `docs:doc-reviewer` (Claude) alone.
+
+1. First review: Gemini, `review agy standard`. The brief names the doc, its translated copies, its reader, the source files for its facts and the project's doc rules, with the checklist of the `docs:doc-reviewer` agent and the text of the `docs:doc-style` skill appended when they are installed (the tool may not find files the brief does not name). It asks for at most 15 findings, each with file:line, level (blocking or minor), the evidence and a fix.
+2. Second review: ChatGPT, `review codex standard`. The brief holds the same sources and rules plus Gemini's findings. It asks to confirm or reject each one with the line that shows it, then for at most 10 findings that Gemini missed.
+3. Decision: Claude, in the main session. Open the cited line and its source for every finding, rejected ones included, and accept or reject it. Then check the logic, links, translated copies, the docs that repeat the same facts, and the code the doc describes. Fix the accepted blocking findings, then run the project's docs checks, and `docs:verifier` last for a results doc.
+
+The three steps are the one review round docs get. Report each finding with who raised it and the decision. When the user asked only for a review, change nothing in the doc. If a tool fails twice or may not be run (not installed, no consent, data that must not leave the machine), `docs:doc-reviewer` does its step and the report says so.
+
 ## When to ask for a review
 
-A review run costs about 35,000 tokens and 1.5 minutes at `codex standard`, about 56,000 tokens and 3 minutes at `codex heavy` (measured on a 4-file text diff, 2026-12-06), charged to the tool's plan. Ask for one only when the work is complex or a design choice needs a third reader: a new algorithm, parser, concurrency, data model or schema, an interface other code depends on, or a plan that commits the project to a design. Skip it for mechanical edits, renames and diffs under about 50 lines of plain logic; docs follow "Writing a doc" instead. Use `standard` by default; run `heavy` only when a `standard` answer left the question open or the user asks. Two tools in parallel only for a plan or a bug that two attempts did not solve.
+A review run costs about 35,000 tokens and 1.5 minutes at `codex standard`, about 56,000 tokens and 3 minutes at `codex heavy` (measured on a 4-file text diff, 2026-12-06), charged to the tool's plan. Ask for one only when the work is complex or a design choice needs a third reader: a new algorithm, parser, concurrency, data model or schema, an interface other code depends on, or a plan that commits the project to a design. Skip it for mechanical edits, renames and diffs under about 50 lines of plain logic; docs follow "Writing a doc" and "Reviewing a doc" instead. Use `standard` by default; run `heavy` only when a `standard` answer left the question open or the user asks. Two tools in parallel only for a plan or a bug that two attempts did not solve.
 
 ## Models
 

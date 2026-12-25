@@ -45,7 +45,7 @@ Sort each finding. It is blocking, and fixed now, only when it makes a project c
 - hot: run `auditors:perf-auditor` on the changed functions; give it the input sizes and ask only for regressions and quadratic work. A finding over 2x on a real workload: fix it, or offer `/verify:speedup`.
 - boundary: run `/security-review`<!-- plugin-only -->, and the outside review of the "Security" row of `/delegate:delegate` (same briefing and reporting rules as step 4)<!-- /plugin-only -->. Where the agent has no such command, run `auditors:security-auditor` on the changed files instead.
 - visible: run it on the real surface (the project's run check, a device or emulator, the CLI on a known case) and paste what you saw.<!-- plugin-only --> When the project has `.claude/qa/features.md` and the qa plugin is installed, then run `/qa:explore` on the feature the diff finishes or whose shown values it changes (not for a change of look alone) and list its new bug ids; they are findings for the user, sorted like those of step 4.<!-- /plugin-only -->
-- docs: run `docs:doc-reviewer` once on the changed docs and fix only the findings it marks blocking; for a results doc then `docs:verifier` last.
+- docs: run `docs:doc-reviewer` once on the changed docs<!-- plugin-only --> (for more than about 20 changed lines of a doc, "Reviewing a doc" of `/delegate:delegate` instead, when that plugin is installed; not for Claude's own config or a doc just written through "Writing a doc" of that skill)<!-- /plugin-only --> and fix only the findings it marks blocking; for a results doc then `docs:verifier` last.
 
 ## 6. Report and commit
 

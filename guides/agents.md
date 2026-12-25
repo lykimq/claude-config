@@ -6,7 +6,7 @@ The main session writes code and small doc edits; longer docs are drafted by Gem
 - `research:researcher` (Opus, medium): before designing an experiment, comparing with the literature, or checking a citation.
 - `docs:verifier` (Opus, high): last step on any doc with results, after `docs:doc-reviewer`, before hand-off.
 - `qa:explorer` (Sonnet, medium): through `/qa:explore` when a feature is finished or a visible change touches one; tests it as a user would and records bugs in `.claude/qa/`.
-- `docs:doc-reviewer` (Sonnet, medium): before docs are handed over; writing rules, translation parity, cold-read questions.
+- `docs:doc-reviewer` (Sonnet, medium): before docs are handed over, for a change of up to about 20 lines, Claude's own config or a doc just written through "Writing a doc"; writing rules, translation parity, cold-read questions. A larger review goes through Gemini, ChatGPT and Claude ("Reviewing a doc" in the skill `/delegate:delegate`), and this agent stands in for a tool that fails twice or may not be run.
 - `research:statistician` (Opus, high): before a long run, and when a conclusion rests on a fit, threshold or comparison.
 - `verify:commit-planner` (Sonnet, medium): last step when the diff holds more than one task, after `/verify:verify-change`. It reads the uncommitted changes and returns 3 to 8 commit groups, each with its files and a one-line message, plus paste-ready `git add` / `git commit` lines. It never stages or commits; the main session commits under the Git rules in `CLAUDE.md`. Include its list in the hand-off next to the changed files.
 - `research:codebase-guide` (Sonnet, medium): when starting on an unfamiliar repository.
@@ -15,7 +15,7 @@ The main session writes code and small doc edits; longer docs are drafted by Gem
 - `auditors:invariant-finder` (Opus, high): lists implicit invariants with a property or proof target for each; first step of `/verify:harden invariants`.
 - `/verify:speedup`, `/verify:shrink`, `/verify:harden`: the user starts these; the main session edits, one checked and committed step at a time. Tools per language are in the skill `/auditors:verify-tools`.
 
-Outside AI tools (Antigravity `agy`, Codex CLI, Mistral `vibe`) draft and correct docs, take long, repetitive, checkable tasks in a scratch worktree (edit) and give second opinions on plans, diffs, bugs and security (review); when, which tier and how is in the skill `/delegate:delegate`.
+Outside AI tools (Antigravity `agy`, Codex CLI, Mistral `vibe`) draft, correct and review docs, take long, repetitive, checkable tasks in a scratch worktree (edit) and give second opinions on plans, diffs, bugs and security (review); when, which tier and how is in the skill `/delegate:delegate`.
 
 ## Briefing and reviewing
 

@@ -26,7 +26,7 @@ Wording that could be smoother, clearer or less stiff never blocks. It waits unt
 ## Budget
 
 - Code gets at most 2 review rounds per step: review, fix the blocking findings, review the fix once. If the second round still finds a blocking finding, stop and ask me, with the finding and the fix you would make.
-- Docs and content get 1 review round per step; for a doc written through "Writing a doc" of `/delegate:delegate`, the ChatGPT correction and Claude's last check together are that round. After the blocking findings are fixed, only the checks run again (links, sources, quotes), not a reviewer. For a results doc, `docs:verifier` still runs last, on the final text.
+- Docs and content get 1 review round per step; for a doc written through "Writing a doc" of `/delegate:delegate`, the ChatGPT correction and Claude's last check together are that round, and for "Reviewing a doc" its three steps together are. After the blocking findings are fixed, only the checks run again (links, sources, quotes), not a reviewer. For a results doc, `docs:verifier` still runs last, on the final text.
 - No blocking finding in the first review: review ends there.
 - A finished step is closed: later steps do not review it again or edit it, unless I give feedback on it, a check fails there, or the plan has a step that changes it.
 - The next-step prompt never carries non-blocking findings, not as a list and not as "fix all". It says which parts are closed, with their commit. Findings I pick by number go in as a request.
