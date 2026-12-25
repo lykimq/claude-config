@@ -33,7 +33,7 @@ Table 1 lists them. Each is small and installs on its own, except that `verify` 
 | `verify` | `/verify:verify-change` (the checks every code change gets before hand-off), `/verify:harden` (property tests, invariant checks, mutation testing), `/verify:speedup` (faster code, same output, gain measured by a benchmark), `/verify:shrink` (dead code and unused dependencies); agent `commit-planner` (splits a diff that holds several tasks into commits, never commits) | When Claude stops: sends it back once if code was edited and no `verify-change` finished after it |
 | `auditors` | `/auditors:audit` (a whole-repository audit, six auditors in parallel), `/auditors:verify-tools` (the tools per language for checks, profiling, benchmarks, property tests, mutation testing, fuzzing and coverage); agents `security-auditor`, `design-auditor`, `code-auditor`, `test-auditor`, `docs-auditor`, `perf-auditor` and `invariant-finder` | none |
 | `git-safety` | none | Before a shell command: denies git and gh calls that delete work, rewrite or publish history, or change who commits, and asks about unknown ones; denies shell writes from the read-only agents; asks before an in-place edit (`sed -i`, `perl -i`, awk, inline python) that git could not undo; denies `gradlew` where the Makefile has a `gradle` target ([README](plugins/git-safety/README.md)) |
-| `delegate` | `/delegate:delegate` (hands doc drafts, checkable edits and second-opinion reviews to `agy` (Antigravity), `codex` (Codex CLI) or `vibe` (Mistral Vibe) in a scratch copy of the repository) | Before a shell command: asks before each such run, unless `~/.claude/delegation-consent` exists |
+| `delegate` | `/delegate:delegate` (hands doc drafts, doc reviews, checkable edits and second opinions to `agy` (Antigravity), `codex` (Codex CLI) or `vibe` (Mistral Vibe) in a scratch copy of the repository) | Before a shell command: asks before each such run, unless `~/.claude/delegation-consent` exists |
 | `docs` | skill `doc-style` (one format and voice for Markdown docs, rules for results docs, a checklist of signs of AI-written prose); agents `doc-writer` (edits docs only), `doc-reviewer` (reads a doc cold) and `verifier` (traces every number and claim to its source) | none |
 | `research` | agents `researcher` (quotes the sentence and page behind each point), `statistician` (reviews the design and the conclusions of an experiment) and `codebase-guide` (explains an unfamiliar repository) | After an edit: flags paper citations in the comments of Python, TypeScript, Rust, OCaml and shell files |
 | `comment-limit` | none | After an edit: blocks comment blocks and docstrings over two lines in Python, Kotlin, Rust, OCaml, TypeScript, JavaScript, Astro, shell (`.sh`) and C, except a header comment that starts on line 1 |
@@ -55,12 +55,18 @@ Plugins cannot carry global rules or settings, so those are plain files that `in
 | `CLAUDE.md` | every session | the working rules for every project, under 50 lines: how to report, when to plan, git limits, editing, core code rules, which agent or skill to use when |
 | `rules/code.md` | when a code file opens | reuse before writing, the size of a change, structure, refactoring, bug fixes, errors, comments, tests |
 | `rules/python.md`, `rust.md`, `ocaml.md`, `kotlin.md` | when a file of that language opens | the toolchain, the check commands, the layout and the idioms of the language |
-| `rules/docs.md` | when a Markdown file opens | a pointer to the skill `docs:doc-style`, and to the drafting steps of `/delegate:delegate` for a new or rewritten doc |
+| `rules/docs.md` | when a Markdown file opens | a pointer to the skill `docs:doc-style`, and to the steps of `/delegate:delegate` for writing or reviewing a longer doc |
 | `guides/agents.md` | on demand, before delegating | which agent to use when, how to brief one, limits on parallel work and cost |
 | `guides/stopping.md` | on demand, before the first review of a task | when a step is done, which findings block it, and the limit of 2 review rounds for code and 1 for docs |
 | `settings.json` | every session | allows `git add` and `git commit`, denies history-changing git commands as a second layer behind `git-safety`, and adds desktop notifications |
 
 `CLAUDE.md` stays in the context for the whole session, so it is kept short and the detail loads only when a matching file opens or a guide is called for. The global rules name no formatter or test runner: each project adds its own `CLAUDE.md` with its facts and check commands, and its own `.claude/rules/` and `.claude/agents/`. Where the two differ, the project wins.
+
+### Three models for docs
+
+With the starter and `delegate`, a new doc, a review of a whole doc, or a change of more than about 20 lines goes through three models (Claude's own config does not). For writing, Gemini (through `agy`) drafts, ChatGPT (through `codex`) corrects, and Claude checks the logic and facts last. For a review, Gemini lists findings, ChatGPT confirms or rejects each one, and Claude decides.
+
+This is my personal choice, not something the other plugins need: I want a second and a third reader on my docs, and I have accounts for these tools. To use Claude alone, cut the three-model wording from `CLAUDE.md`, `rules/docs.md` and `guides/`, keep the other rules on those lines, and let the agents `doc-writer` and `doc-reviewer` do the work. To use other tools, change the names there and in the `delegate` skill; the models are set in its `delegate.sh`. [Changing it](#changing-it) says how to change a plugin file.
 
 ## Install
 
