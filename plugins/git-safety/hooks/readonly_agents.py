@@ -12,7 +12,7 @@ import sys
 sys.path.insert(
     0, os.path.dirname(os.path.abspath(__file__))
 )  # -I drops the script folder
-from git_safety import decision
+from git_safety import answer
 
 # Plugin agents with a Bash tool that must not write, by `agent_type` without its `plugin:` prefix.
 # `doc-writer` edits docs; `codebase-guide` and `researcher` have no Bash; qa `explorer` edits only through Edit.
@@ -198,9 +198,11 @@ def find_write(script: str, agent: str, depth: int = 0) -> str | None:
 
 def main() -> None:
     shown = ""
+    mode = None
     try:
         shown = raw = sys.stdin.read()
         payload = json.loads(raw)
+        mode = payload.get("permission_mode")
         agent = str(payload.get("agent_type") or "").rpartition(":")[2]
         command = payload["tool_input"].get("command")
         if agent not in READ_ONLY_AGENTS or command is None:
@@ -210,17 +212,14 @@ def main() -> None:
         shown = command
         found = find_write(command, agent)
     except Exception as err:  # noqa: BLE001  any failure must ask: exit 1 lets the command run
-        print(
-            decision("ask", f"readonly-agents could not check ({err!r}): {shown[:500]}")
-        )
+        answer("ask", f"readonly-agents could not check ({err!r}): {shown[:500]}", mode)
         return
     if found:
-        print(
-            decision(
-                "deny",
-                f"readonly-agents: `{found}` writes files, and {agent} is a read-only agent. "
-                + "Report the finding instead, or ask the main session to run it.",
-            )
+        answer(
+            "deny",
+            f"readonly-agents: `{found}` writes files, and {agent} is a read-only agent. "
+            + "Report the finding instead, or ask the main session to run it.",
+            mode,
         )
 
 

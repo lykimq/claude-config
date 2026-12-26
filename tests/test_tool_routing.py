@@ -14,8 +14,12 @@ REPO = Path(__file__).resolve().parent.parent
 HOOK = REPO / "plugins" / "git-safety" / "hooks" / "tool_routing.py"
 
 
-def run_hook(command: str, cwd: str = "/home/u/repo") -> str:
-    payload = {"tool_input": {"command": command}, "cwd": cwd}
+def run_hook(command: str, cwd: str = "/home/u/repo", mode: str = "default") -> str:
+    payload = {
+        "tool_input": {"command": command},
+        "cwd": cwd,
+        "permission_mode": mode,
+    }
     return subprocess.run(
         [sys.executable, "-I", str(HOOK)],
         input=json.dumps(payload),
@@ -264,3 +268,10 @@ def test_deny_wins_over_ask(android: Path, command: str) -> None:
 
 def test_unparsable_command_asks() -> None:
     assert verdict(run_hook("sed -i 's/a/b x.py")) == "ask"
+
+
+def test_auto_mode_never_asks_but_still_denies(android: Path) -> None:
+    for command in ("sed -i 's/a/b/' src/a.py", "sed -i 's/a/b x.py"):
+        assert verdict(run_hook(command, mode="auto")) == "pass"
+    out = run_hook("cd app && ./gradlew tasks", str(android), "auto")
+    assert verdict(out) == "deny"

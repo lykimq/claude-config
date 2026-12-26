@@ -520,9 +520,14 @@ ASKED = [
 ]
 
 
-def run_hook(command: str) -> dict[str, str]:
+def run_hook(command: str, mode: str = "default") -> dict[str, str]:
     payload = json.dumps(
-        {"tool_name": "Bash", "cwd": "/home/u/repo", "tool_input": {"command": command}}
+        {
+            "tool_name": "Bash",
+            "cwd": "/home/u/repo",
+            "permission_mode": mode,
+            "tool_input": {"command": command},
+        }
     )
     hook = [sys.executable, "-I", str(HOOK)]
     env = {"HOME": "/home/u"}
@@ -545,3 +550,11 @@ def test_allowed(command: str) -> None:
 @pytest.mark.parametrize("command", ASKED, ids=[c[:30] for c in ASKED])
 def test_unchecked_asks(command: str) -> None:
     assert run_hook(command).get("permissionDecision") == "ask"
+
+
+# Auto mode has its own check, so there the hook only denies.
+def test_auto_mode_denies_but_never_asks() -> None:
+    assert run_hook("git push", "auto").get("permissionDecision") == "deny"
+    for command in ("git apply x.patch", "xargs sh -c 'sha256sum {}'", "echo 'x"):
+        assert run_hook(command).get("permissionDecision") == "ask"
+        assert run_hook(command, "auto") == {}

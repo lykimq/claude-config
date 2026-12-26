@@ -19,9 +19,9 @@ from git_safety import (
     SUBSTITUTED,
     Scanner,
     Verdict,
+    answer,
     ask,
     basename,
-    decision,
     deny,
     expand,
     find_exec_starts,
@@ -337,9 +337,11 @@ def check(command: str, cwd: str = "", depth: int = 0) -> Verdict | None:
 
 def main() -> None:
     shown = ""
+    mode = None
     try:
         shown = raw = sys.stdin.read()
         payload = json.loads(raw)
+        mode = payload.get("permission_mode")
         command = payload["tool_input"].get("command")
         if command is None:  # a Monitor on a WebSocket runs no command
             return
@@ -348,11 +350,11 @@ def main() -> None:
         shown = command
         verdict = check(command, str(payload.get("cwd") or ""))
     except Exception as err:  # noqa: BLE001  any failure must ask: exit 1 lets the command run
-        print(decision("ask", f"tool-routing could not check ({err!r}): {shown[:500]}"))
+        answer("ask", f"tool-routing could not check ({err!r}): {shown[:500]}", mode)
         return
     if verdict:
         kind, rule = verdict
-        print(decision(kind, f"tool-routing: {rule}"))
+        answer(kind, f"tool-routing: {rule}", mode)
 
 
 if __name__ == "__main__":

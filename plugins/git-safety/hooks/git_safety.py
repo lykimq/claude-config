@@ -1540,11 +1540,20 @@ def decision(kind: str, reason: str) -> str:
     )
 
 
+def answer(kind: str, reason: str, mode: object) -> None:
+    """Print the hook's decision; in auto mode an ask stays silent, because Claude Code's own
+    check then judges the command without stopping the user."""
+    if kind != "ask" or mode != "auto":
+        print(decision(kind, reason))
+
+
 def main() -> None:
     shown = ""
+    mode = None
     try:
         shown = raw = sys.stdin.read()
         payload = json.loads(raw)
+        mode = payload.get("permission_mode")
         command = payload["tool_input"].get("command")
         if command is None:  # a Monitor on a WebSocket runs no command
             return
@@ -1553,11 +1562,11 @@ def main() -> None:
         shown = command
         verdict = check(command, str(payload.get("cwd") or ""))
     except Exception as err:  # noqa: BLE001  any failure must ask: exit 1 lets the command run
-        print(decision("ask", f"git-safety could not check ({err!r}): {shown[:500]}"))
+        answer("ask", f"git-safety could not check ({err!r}): {shown[:500]}", mode)
         return
     if verdict:
         kind, rule = verdict
-        print(decision(kind, f"git-safety: `{rule}` {NOTES[kind]}"))
+        answer(kind, f"git-safety: `{rule}` {NOTES[kind]}", mode)
 
 
 if __name__ == "__main__":

@@ -86,6 +86,8 @@ Three more rules decide what counts as a call:
 
 ## Asked
 
+In auto mode (`permission_mode` is `auto`) none of this plugin's three hooks asks: each leaves such a command to Claude Code's own check, so a session is not stopped. Denied calls stay denied in every mode. In the other modes they ask as described here.
+
 Besides unknown calls, the hook asks you when it cannot see enough:
 
 - a command it cannot parse (unbalanced quotes, a heredoc with no end line), and any error the hook raises while checking;
@@ -130,13 +132,13 @@ The agents in the `auditors`, `docs` (except `doc-writer`), `research` and `veri
 - the same inside `find -exec` and inside a `bash -c` (or `sh`, `zsh`, `dash`) script, to 3 levels;
 - a `python -c` script with `write_text`, `write_bytes`, `unlink`, `rmtree`, `shutil`, `subprocess`, `os.remove`, `os.rename`, `os.replace`, `os.system`, `mkdir`, `touch` or `open` in a write mode.
 
-`perf-auditor` may also write under `target/`, `.pytest_cache/` and `build/`. A command the hook fails to parse or check asks. A denied agent sees "Report the finding instead, or ask the main session to run it." The main session and `doc-writer` are not checked. Like the git hook it guards against mistakes: a script file or a variable can still hide a write, and a harmless command can be denied (a heredoc body that holds `rm x` reads as a command).
+`perf-auditor` may also write under `target/`, `.pytest_cache/` and `build/`. A command the hook fails to parse or check asks, except in auto mode. A denied agent sees "Report the finding instead, or ask the main session to run it." The main session and `doc-writer` are not checked. Like the git hook it guards against mistakes: a script file or a variable can still hide a write, and a harmless command can be denied (a heredoc body that holds `rm x` reads as a command).
 
 ## Tool routing
 
 A third hook, `hooks/tool_routing.py`, runs before each Bash and Monitor command of every session and acts on two habits that a rule in `CLAUDE.md` did not stop, each with the tool to use instead: it asks before a risky in-place edit by script, and denies `gradlew` beside `make gradle`. It reads commands with the same parser as the git hook, so it also finds them after `&&`, `;`, launchers such as `env`, `timeout` and `xargs`, inside `bash -c` scripts (to 3 levels), heredocs and `find -exec`. It cannot be turned off apart from the plugin; to drop it, delete its entry from `hooks/hooks.json` in your fork.
 
-Edits in place pass when git can undo them, and ask otherwise; the question names the reason and suggests the Edit or Write tool, so the change shows as a diff. An edit asks when any of these holds:
+Outside auto mode, edits in place pass when git can undo them, and ask otherwise; the question names the reason and suggests the Edit or Write tool, so the change shows as a diff. An edit asks when any of these holds:
 
 - the files are not known before it runs: none named (`xargs sed -i`), a variable (`"$f"`), a substitution (`$(git ls-files)`), a glob (`*.md`, also in a Python string) or `find -exec ... {}`;
 - the edits of one Bash command touch more than 5 files outside `/tmp/` in all, counted across its `;` and `&&` parts (a bulk edit);
