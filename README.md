@@ -30,7 +30,7 @@ Table 1 lists them. Each is small and installs on its own, except that `verify` 
 
 | Plugin | Skills and agents | Hooks |
 | :--- | :--- | :--- |
-| `verify` | `/verify:verify-change` (the checks every code change gets before hand-off), `/verify:harden` (property tests, invariant checks, mutation testing), `/verify:speedup` (faster code, same output, gain measured by a benchmark), `/verify:shrink` (dead code and unused dependencies); agent `commit-planner` (splits a diff that holds several tasks into commits, never commits) | When Claude stops: sends it back once if code was edited and no `verify-change` finished after it |
+| `verify` | `/verify:verify-change` (the checks every code change gets before hand-off), `/verify:debug` (finds the cause of a bug, or hunts for unknown ones, and counts only what a run has shown), `/verify:harden` (property tests, invariant checks, mutation testing), `/verify:speedup` (faster code, same output, gain measured by a benchmark), `/verify:shrink` (dead code and unused dependencies); agent `commit-planner` (splits a diff that holds several tasks into commits, never commits) | When Claude stops: sends it back once if code was edited and no `verify-change` finished after it |
 | `auditors` | `/auditors:audit` (a whole-repository audit, six auditors in parallel), `/auditors:verify-tools` (the tools per language for checks, profiling, benchmarks, property tests, mutation testing, fuzzing and coverage); agents `security-auditor`, `design-auditor`, `code-auditor`, `test-auditor`, `docs-auditor`, `perf-auditor` and `invariant-finder` | none |
 | `git-safety` | none | Before a shell command: denies git and gh calls that delete work, rewrite or publish history, or change who commits, and asks about unknown ones; denies shell writes from the read-only agents; asks before an in-place edit (`sed -i`, `perl -i`, awk, inline python) that git could not undo; denies `gradlew` where the Makefile has a `gradle` target ([README](plugins/git-safety/README.md)) |
 | `delegate` | `/delegate:delegate` (hands doc drafts, doc reviews, checkable edits and second opinions to `agy` (Antigravity), `codex` (Codex CLI) or `vibe` (Mistral Vibe) in a scratch copy of the repository) | Before a shell command: asks before each such run, unless `~/.claude/delegation-consent` exists |
@@ -134,13 +134,14 @@ With the starter and the plugins installed, a task goes through five steps. Each
 4. A review limit: the blocking findings are fixed together and the fix is reviewed once, so code gets at most 2 review rounds and docs 1; the other findings are listed for you ([Why I stopped reviewing forever](https://lykimq.github.io/blog/claude-config/#why-i-stopped-reviewing-forever)).
 5. Commit and report: Claude commits only the task's files, updates the plan file, and reports the hash, what changed and what stayed, the commands with their output, and what it did not verify. It ends with a prompt for the next step that you can paste into another session.
 
-Table 3 lists the skills to start yourself. Apart from `/qa:explore`, Claude does not load them on its own.
+Table 3 lists the skills to start yourself. Apart from `/verify:debug` and `/qa:explore`, Claude does not load them on its own.
 
 **Table 3: Skills you start yourself.**
 
 | Command | When to use it |
 | :--- | :--- |
 | `/interview-me:interview-me` | an idea is still loose, before any plan |
+| `/verify:debug [symptom]`, `/verify:debug hunt [path]` | something fails and the cause is not known, or you want existing code searched for bugs |
 | `/qa:explore <feature>` | a feature is finished: an agent tests it as a user would |
 | `/auditors:audit [areas] [path]` | before a release or a public push; a full audit costs many tokens |
 | `/verify:harden` | a module matters: property tests and mutation testing show whether its tests can fail |
